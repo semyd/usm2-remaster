@@ -1,5 +1,7 @@
 # USM2 gameplay and interface notes · Build 243
 
+[DOS transfer and career research](market243.md) explains bidding, repeat offers, squad limits and the manager contract flow.
+
 [Incoming transfer offers](bediening243.md) covers the fax inbox, competing bids, counteroffers and sale deadlines.
 
 Zie [Bouwplaatsen](bediening242.md) voor de bouwduur, oplevering, omzet en sloop.
