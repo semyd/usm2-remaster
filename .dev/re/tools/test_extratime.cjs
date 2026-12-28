@@ -34,7 +34,7 @@ const assert = require('node:assert/strict');
       E.applyRound(g,first);
       while(!E.nextCup(g) && g.currentRound<g.fixtures.length) E.advanceRound(g);
       const c=E.computeRound(g),m=c.selectedMatch;
-      if(c.fixture.mode!=="replay")throw Error("Geen replay");
+      if(c.fixture.mode!=="replay")throw Error("No replay");
       E.setLineup(g,E.getLineup(g,g.teamId).map(p=>p.id));
       for(let seed=1;seed<500;seed++){
         g.seed=seed;
@@ -46,7 +46,7 @@ const assert = require('node:assert/strict');
         localStorage.setItem('usm2-hd-save',E.serializeGame(g));
         return {round:g.currentRound,seed,pens:match.pens};
       }
-      throw Error("Geen strafschoppen");
+      throw Error("No shootout");
     });
     console.log(meta);
     await load();await tool(21);await action('matchDetailsOk');await action('preKickOff');
@@ -67,11 +67,11 @@ const assert = require('node:assert/strict');
     const g=await p.evaluate(()=>JSON.parse(localStorage.getItem('usm2-hd-save')));
     assert.equal(g.currentRound,meta.round);
     const shown=await p.evaluate(()=>window.shown);
-    console.log('Getoond',shown,'opgeslagen',g.lastMatch.pens);
+    console.log('Displayed',shown,'saved',g.lastMatch.pens);
     assert.deepEqual(g.lastMatch.pens.kicks,shown);
     assert.deepEqual(g.lastMatch.pens,meta.pens);
     assert.equal(g.lastMatch.stats.home.passes+g.lastMatch.stats.away.passes,480);
     assert.deepEqual(errors,[]);
-    console.log('Verlenging en strafschoppen verwerkt',g.lastMatch.winner);
+    console.log('Extra time and penalties completed',g.lastMatch.winner);
   }finally{await b.close()}
 })().catch(err=>{console.error(err);process.exitCode=1});

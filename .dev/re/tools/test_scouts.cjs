@@ -20,7 +20,7 @@ for (const side of ['home','away']) {
     const match = round.results.find(m => m.homeId === expected.homeId);
     assert.deepEqual(match, expected);
     assert.equal(game.scouting[scout].observations, undefined);
-    // Simuleer een speler die deze wedstrijd op de bank bleef.
+    // Simulate an unused substitute.
     if (!played) match.ratings[side].shift();
     E.applyRound(game, round);
     assert.deepEqual(game.table, control.table);
@@ -35,4 +35,4 @@ for (const side of ['home','away']) {
       assert.equal(record[key], row[key]);
   }
 }
-console.log('Scouting thuis en uit, bankzitters, uitslagen en herladen geslaagd.');
+console.log('Home and away scouting, unused substitutes, results and reload passed.');

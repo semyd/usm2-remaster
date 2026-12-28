@@ -53,7 +53,7 @@ const assert = require('node:assert/strict');
     assert.equal(after.lastMatch.outcome,'W');
     assert(after.lastMatch.winBonusPaid>0);
     assert.equal(after.finances.ledger.season.playerBonusFines,after.lastMatch.winBonusPaid);
-    console.log('Winstpremie',after.lastMatch.winBonusPaid);
+    console.log('Win bonus',after.lastMatch.winBonusPaid);
     await load();await tool(20);await shot('accounts');await tool(21);await action('matchDetailsOk');
     await action('preSetup');await click('[data-instr="2"]');await action('setupKickOff');
     await action('liveMore');await action('liveTeamTalk');await click('[data-choice=demand]');await action('liveTeamTalkSend');
@@ -62,6 +62,6 @@ const assert = require('node:assert/strict');
     const final=await save();
     assert.deepEqual(final.tactics.individualInstructions,before.tactics.individualInstructions);
     assert.deepEqual(errors,[]);
-    console.log('Team Talk, premies, individuele instructies, livebericht en opslag geslaagd.');
+    console.log('Team Talk, bonuses, individual instructions, live message and save passed.');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

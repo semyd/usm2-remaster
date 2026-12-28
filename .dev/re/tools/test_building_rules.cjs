@@ -46,4 +46,4 @@ assert.deepEqual(E.progressGround(g),[]);
 assert.deepEqual(E.progressGround(g),[]);
 assert.equal(E.outletList(g.ground).length,1);
 assert(E.applyFacilityBuild(g,'programmes',{row:96,col:11}).ok);
-console.log("Tien bouwtypen, inkomsten, kosten, bezetting, opslag, gelijktijdige bouw, opleveringsbericht en sloop geslaagd.");
+console.log("Ten building types, revenue, costs, occupancy, saves, parallel construction, completion notice and demolition passed.");

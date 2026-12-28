@@ -1,4 +1,4 @@
-"""Vergelijk de krantenkop en stadionfoto uit de browsertest met de DOS-bron."""
+"""Compare the browser newspaper header and stadium photo with the DOS source."""
 from pathlib import Path
 import sys
 from PIL import Image, ImageChops
@@ -15,7 +15,7 @@ screen = Image.open(Path(sys.argv[1]) / "sports-page.png").convert("RGB")
 assert original.size == asset.size == screen.size
 assert ImageChops.difference(original, asset).getbbox() is None
 difference = ImageChops.difference(original, screen)
-for name, box in [("SPORTS PAGE", (72, 87, 575, 168)), ("Stadionfoto", (167, 371, 380, 480))]:
+for name, box in [("SPORTS PAGE", (72, 87, 575, 168)), ("Stadium photo", (167, 371, 380, 480))]:
     mismatch = difference.crop(box).getbbox()
     assert mismatch is None, (name, mismatch)
-    print(name, "komt overeen met NEWS.PIC")
+    print(name, "matches NEWS.PIC")

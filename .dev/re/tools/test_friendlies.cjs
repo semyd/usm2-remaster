@@ -62,6 +62,6 @@ const assert = require('node:assert/strict');
     await load();await tool(21);await action('matchDetailsOk');await action('instantSim');await action('finalExit');
     assert.equal((await save()).currentRound,1);
     assert.deepEqual(errors,[]);
-    console.log('Fax, twee oefenduels, thuis en uit, annuleren, Instant, live, opslag en competitie geslaagd.');
+    console.log('Fax, home and away friendlies, cancellation, instant and live matches, saves and league checks passed.');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

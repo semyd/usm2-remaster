@@ -1,4 +1,4 @@
-// Uitvoeren vanuit de projectmap met node .dev/re/tools/test_career.cjs [seizoenen] [club] [buildmap].
+// Run from the project root using node .dev/re/tools/test_career.cjs [seasons] [club] [build-directory].
 const assert = require('node:assert/strict');
 const path = require('node:path');
 global.window = {};
@@ -8,7 +8,7 @@ const root = path.resolve(process.argv[4]||'.');
 for (const file of ['assets/data.js','assets/ground_data.js','engine.js']) require(path.join(root,file));
 const E=window.USM2Engine;
 const reload=g=>E.deserializeGame(E.serializeGame(g));
-// De oude opslag kende geen parallelle divisies en gebruikte elk jaar 1996.
+// Legacy saves lacked parallel divisions and repeated 1996 every season.
 const legacy=E.createGame(club);
 delete legacy.cups;
 for(let i=0;i<5;i++) E.advanceRound(legacy);
@@ -54,7 +54,7 @@ function checkCups(game){
           assert(Number.isInteger(id) && E.teamById(id));
           assert(!eliminated.has(id));
           const key=id+"@"+round.date;
-          assert(!dates.has(key),cup.key+" dubbele wedstrijd "+key);
+          assert(!dates.has(key),cup.key+" duplicate fixture "+key);
           dates.add(key);
         }
         if(round.mode==="replay") replays++;
@@ -129,7 +129,7 @@ for(let season=1;season<=n;season++){
     assert(rows.every(r=>r.p===l.fixtures.length && r.p===r.w+r.d+r.l && r.pts===r.w*3+r.d));
     assert.equal(rows.reduce((s,r)=>s+r.gf-r.ga,0),0);
     for(const f of l.fixtures){assert.equal(f.results.length,f.pairs.length);games+=f.results.length;}
-    for(const id of game.divisions[d])assert(E.getSquad(id,0,game).length>=16,'Te kleine selectie '+id);
+    for(const id of game.divisions[d])assert(E.getSquad(id,0,game).length>=16,'Squad too small '+id);
   }
   size=Math.max(size,E.serializeGame(game).length);
   assert(size<5000000);
@@ -143,7 +143,7 @@ for(let season=1;season<=n;season++){
   assert(next.cups.find(c=>c.key==="ec").groups.flat().includes(sum.standings[0][0].id));
   const to=E.divisionOf(next,club);
   if(to!==own)changes++;
-  console.log('Seizoen',season,game.fixtures[0].date.slice(0,10),'divisie',own,'plaats',sum.standings[own].find(r=>r.id===club).position,'volgende divisie',to);
+  console.log('Season',season,game.fixtures[0].date.slice(0,10),'division',own,'position',sum.standings[own].find(r=>r.id===club).position,'next division',to);
   game=next;
 }
-console.log({club,seizoenen:n,wedstrijden:games,playoffs,divisiewissels:changes,maxOpslag:size,cupGames,replays,extraTime,penalties});
+console.log({club,seasons:n,matches:games,playoffs,divisionChanges:changes,maxSaveSize:size,cupGames,replays,extraTime,penalties});

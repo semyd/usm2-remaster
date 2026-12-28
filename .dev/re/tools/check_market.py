@@ -10,12 +10,12 @@ elf = sg.ELF.read_bytes()
 
 def field(data, address):
     for block in blocks:
-        if not block['adres']:
+        if not block['address']:
             continue
         start = block['start']
-        offset = address - int(block['adres'], 16)
-        if 0 <= offset < block['einde'] - start:
-            return memoryview(data)[start + offset:block['einde']]
+        offset = address - int(block['address'], 16)
+        if 0 <= offset < block['end'] - start:
+            return memoryview(data)[start + offset:block['end']]
     raise ValueError(f'No save block for {address:#x}')
 
 

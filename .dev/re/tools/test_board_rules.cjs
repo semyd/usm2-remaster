@@ -68,4 +68,4 @@ for(let seed=1;seed<=128;seed++){
  normal+=shots(a);custom+=shots(b);
 }
 assert(custom>normal);
-console.log('128 wedstrijden, schoten nummer 10 zonder/met instructies',normal,custom);
+console.log('128 matches, shots by number 10 without/with instructions',normal,custom);

@@ -56,7 +56,7 @@ const assert = require('node:assert/strict');
     assert(throws.length>0 && throws.every(e=>e.long));
     assert.equal(throws.length,m.stats.home.throwIns);
     assert.equal(throws.length,m.stats.away.passesOut);
-    console.log('Lange ingooien na laden',throws.length);
+    console.log('Long throws after reload',throws.length);
     const rows=m.ratings.home;
     assert.equal(new Set(rows.map(r=>r.id)).size,12);
     assert.equal(rows[9].id,g.tactics.lineup[9]);
@@ -64,6 +64,6 @@ const assert = require('node:assert/strict');
     for(const r of rows)assert.equal(g.playerState[r.id].apps,1);
     assert.equal(m.homeGoals,rows.reduce((s,r)=>s+r.goals,0));
     assert.deepEqual(errors,[]);
-    console.log('Livewissel, tactiek en opslag OK',m.scoreline);
+    console.log('Live substitution, tactics and save passed',m.scoreline);
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -53,6 +53,6 @@ const assert = require('node:assert/strict');
     for(const r of rows)assert.equal(g.playerState[r.id].apps,1);
     assert.equal(m.homeGoals,rows.reduce((s,r)=>s+r.goals,0));
     assert.deepEqual(errors,[]);
-    console.log('Livewissel, tactiek en opslag OK',m.scoreline);
+    console.log('Live substitution, tactics and save passed',m.scoreline);
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

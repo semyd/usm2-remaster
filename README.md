@@ -4,22 +4,65 @@
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
-[Setup](#local-setup) · [Controls and saves](#controls-and-saves) · [Source code](#source-code) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
+[Feature status](#feature-status) · [Screenshots](#screenshots) · [Setup](#local-setup) · [Controls](#controls-and-saves) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
 
 > [!IMPORTANT]
-> This repository contains the source code, tests and development notes. **Playing the game requires the separately maintained `assets/` directory for web build 244.** The original DOS installation uses a different file layout and cannot be used directly.
+> **This is a source release.** You need the separately prepared `assets/` directory for build 244 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
-## Features
+## Feature status
 
-| Area | What you can do |
+You can start a single-manager career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
+
+### Fully implemented browser workflows
+
+Each row describes a complete, tested sequence. The scope is the sequence shown here. Exact DOS behaviour is tracked separately below.
+
+| Feature | What works from start to finish |
 | --- | --- |
-| Career | Manage a club across five English divisions, compete for promotion and play domestic and European cups. |
-| Match day | Watch live or simulate instantly, make substitutions, adjust tactics and follow extra time and penalty shootouts. |
-| Changing room | Pick a team, plan training, review scouting reports and give team talks and individual instructions. |
-| Boardroom | Buy or borrow players, renew contracts, secure sponsorship and manage club finances. |
-| Stadium | Improve stands, build shops and car parks, set prices and track sales. |
+| [Main menu](.dev/re/tools/test_menu.cjs) | Browse videos, sounds, music and the changelog, then launch the game. |
+| [Single-manager career](.dev/re/tools/test_career.cjs) | Choose a club, play through five English divisions, review promotion, relegation and play-offs, start another season and reload a saved career. |
+| [Team selection](.dev/re/tools/test_rooms_ui.cjs) | Sort the squad, inspect players, swap positions and set a starting eleven. |
+| [Match day](.dev/re/analysis/build-237.md) | Play live or choose Instant. In live play, pause, adjust tactics, substitute players and review reports and results. |
+| [Cup competitions](.dev/re/analysis/build-241.md) | Follow domestic and European draws, groups, replays and two-legged ties. Resolve decisive draws with extra time and penalties. |
+| [Transfers](.dev/re/analysis/build-244.md) | Buy, borrow, renew or list a player. Compare incoming bids, negotiate, complete a sale and see the updated squad and accounts. |
+| [Ground improvements](.dev/re/analysis/build-242.md) | Place a building, track construction, open an outlet, change prices and collect matchday income. |
 
-The JavaScript match engine approximates some DOS rules. For example, construction takes up to four league rounds and each shootout attempt has a 75% chance of success. The original formulas remain unconfirmed. See the notes on [construction](.dev/re/analysis/bediening242.md) and [penalty shootouts](.dev/re/analysis/bediening241.md).
+### Playable with differences from DOS
+
+| Area | What still differs or needs verification |
+| --- | --- |
+| Match simulation | Passing, player movement, goalkeeping, tactical effects and penalty conversion use estimated weights. Live and Instant use separate calculations. Shootouts show each result without a dedicated kick animation. |
+| Transfers and recruitment | Opening prices and repeat offers use [recovered DOS rules](.dev/re/analysis/market243.md). The fax inbox, three-round deadline, interest probability and two-buyer limit are browser choices. |
+| Training and scouting | Weekly plans, coaching, search and match observations work. Training intensity, skill gains, scout accuracy and observation limits need further comparison. |
+| Club finances | Banking, tickets, advertising, shirt deals, bonuses and shop revenue work. Sponsor offers, sales demand, attendance and construction times use estimates. |
+| Office and navigation | The office, changing room, filing cabinet, newspaper and SERRATEXT are usable. Some pages, keyboard paths, staff details and historical records remain incomplete. |
+
+### Still missing
+
+- **Manager career changes** — Job security is displayed. Dismissal, outside job offers, changing clubs and forced retirement still need a complete career flow.
+- **Autonomous transfer market** — Computer clubs bid for your players. Full recruitment between computer clubs and out-of-contract tribunals remain open.
+- **Multiple managers and save slots** — The browser supports one active manager and one local career slot. DOS save import and export are unavailable. The research utilities read files separately.
+
+The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behind these assessments. [Navigation coverage](.dev/re/analysis/build-232.md) counts observed actions and does not measure overall completion.
+
+## Screenshots
+
+These screenshots come from build 244 running in Chrome with the local asset pack. Open any image for the full-size capture.
+
+| Manager’s office | Live match at Moss Lane |
+| :---: | :---: |
+| [![Altrincham office with the desk, fax and filing cabinet](docs/screenshots/office.png)](docs/screenshots/office.png) | [![Altrincham playing Woking with live commentary](docs/screenshots/live-match.png)](docs/screenshots/live-match.png) |
+| **Team selection** | **Tactics editor** |
+| [![Altrincham player ratings and team selection controls](docs/screenshots/selection.png)](docs/screenshots/selection.png) | [![Aston Villa kick-off positions and tactical movement controls](docs/screenshots/tactics.png)](docs/screenshots/tactics.png) |
+| **Stadium overview** | **Transfer negotiations** |
+| [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
+
+<details>
+<summary>View the build 244 main menu</summary>
+
+![Main menu with Start Game, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
+
+</details>
 
 ## Local setup
 
@@ -66,7 +109,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Start Game �
 
 - **Main menu** — Browse videos, sounds and music, or open **Changelog** to see what changed in each build.
 - **Team Selection** — Right-click a player to pick up their name. Click another player to swap positions. Press **Esc** to cancel.
-- **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. **Reject Offer** may prompt a higher bid. **Reject Transfer** ends talks with that club. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/bediening244.md).
+- **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. **Reject Offer** may prompt a higher bid. **Reject Transfer** ends talks with that club. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/build-244.md).
 - **Stadium** — Click the pitch to enter the changing room. Click a construction site to check the time remaining.
 - **Resume a career** — Choose **Start Game → Load Old Game** in the same browser profile at the same address.
 
@@ -83,7 +126,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Start Game �
 | [fonts.js](fonts.js) | Bitmap font rendering |
 | [app.css](app.css) and [menu.css](menu.css) | Game and main menu styles |
 | [.dev/re/tools/](.dev/re/tools/) | Simulation tests, browser checks and analysis tools |
-| [Development notes](.dev/re/analysis/menu_parity.md) | Comparisons with the DOS game and known differences by build. Earlier notes are in Dutch. |
+| [Development notes](.dev/re/analysis/menu_parity.md) | Comparisons with the DOS game and known differences by build. |
 
 ## Running tests
 
@@ -106,7 +149,7 @@ node .dev/re/tools/test_sales.cjs .
 
 The first test simulates 64 second-leg cup ties and checks when extra time applies. The second covers ten construction types, including completion, income, saving and demolition. The third checks incoming offers, squad limits, payments and next-season squads.
 
-The full [career test suite](.dev/re/tools/test_career.sh) uses the Synology test environment with Docker, the local `dk` command and fixed paths. Some development notes link to screenshots and DOS captures stored outside this repository.
+The full [career test suite](.dev/re/tools/test_career.sh) uses the Synology test environment with Docker, the local `dk` command and fixed paths. DOS research scripts also require private analysis files and save captures. The Python inspectors now use English JSON and CSV field names and accept `--format text` for plain text in the save inspector. This changes the analysis reports only. Game saves retain their existing format.
 
 ## Troubleshooting
 

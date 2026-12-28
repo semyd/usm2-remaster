@@ -53,8 +53,8 @@ assert(paid>0);
 assert.equal(g.finances.balance-before.finances.balance,g.lastMatch.gateReceipts-paid);
 assert.equal(g.finances.ledger.season.playerBonusFines-before.finances.ledger.season.playerBonusFines,paid);
 assert.throws(()=>E.applyRound(g,cup),/pending/);
-console.log('Geen premie, 10/30/50%, wissels, verlies, gelijkspel, oefenduel, beker en dubbele verwerking geslaagd.');
-// Gebruik dezelfde bewegingsfunctie als de browser met een stilstaand testveld.
+console.log('No bonus, 10/30/50%, substitutions, loss, draw, friendly, cup and duplicate processing passed.');
+// Exercise the browser movement function on a stationary test pitch.
 const js=require('node:fs').readFileSync(path.resolve(process.argv[2]||'.','app.js'),'utf8');
 const sandbox={matchFieldToScreen:(x,y)=>({x,y}),matchFacingFrom:()=>0};
 require('node:vm').runInNewContext(js.slice(js.indexOf('  function startBoardSequence('),js.indexOf('  function stopMatchAnim(')),sandbox);
@@ -75,4 +75,4 @@ for(const side of [0,1]) {
  holder.team=1-side;
  assert.deepEqual(move('Man 2 Man',{42:25}),[holder.u-dir*.035,holder.v]);
 }
-console.log('Looprichting, terugvallen, flankkeuze en mandekking thuis en uit geslaagd.');
+console.log('Run direction, tracking back, wing selection and man marking passed home and away.');

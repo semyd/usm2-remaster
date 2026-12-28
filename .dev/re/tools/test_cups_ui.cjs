@@ -60,6 +60,6 @@ const assert = require('node:assert/strict');
     assert.equal(saved.lastMatch.date,meta.date);
     await load();await tool(21);assert(await p.$('[data-action=matchDetailsOk]'));
     assert.deepEqual(errors,[]);
-    console.log('Bekerkalender, loting, groepsstanden, wedstrijd, terugroute en laden geslaagd.',meta);
+    console.log('Cup schedule, draw, group tables, fixture, return path and reload passed.',meta);
   } finally {await b.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

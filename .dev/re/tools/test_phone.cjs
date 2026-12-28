@@ -52,6 +52,6 @@ const assert = require('node:assert/strict');
     const before=await save();assert(before.rigged);assert.equal(before.finances.balance,490000);assert.equal(before.bets[0].stake,10000);
     await load();await tool(21);await action('matchDetailsOk');await action('instantSim');await action('finalExit');
     const after=await save();assert(!after.rigged);assert.equal(after.bets[0].status,after.lastMatch.outcome==='D'?'won':'lost');
-    assert.deepEqual(errors,[]);console.log('Telefoon en afrekening OK');
+    assert.deepEqual(errors,[]);console.log('Phone and settlement passed');
   } finally {await b.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

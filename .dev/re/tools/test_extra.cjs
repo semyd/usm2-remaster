@@ -1,4 +1,4 @@
-// Bedien de echte webinterface in een tijdelijk Chrome-profiel.
+// Drive the web interface in a temporary Chrome profile.
 const puppeteer = require('puppeteer-core');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -110,7 +110,7 @@ const wait = ms=>new Promise(resolve=>setTimeout(resolve,ms));
      const r=el.getBoundingClientRect();
      return [el.className,r.x,r.y,r.width,r.height,getComputedStyle(el).pointerEvents,document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,5).map(e=>e.className)];
    }),selector));
-   assert(hit,'Niet aanklikbaar '+key);
+   assert(hit,'Cannot click '+key);
    await p.mouse.click(hit.x,hit.y);
  }
  try{
@@ -146,7 +146,7 @@ const wait = ms=>new Promise(resolve=>setTimeout(resolve,ms));
        console.log('OK',name);
      }catch(e){
        failed.push(name);
-       console.log('FOUT',name,key,e.message.slice(0,120),await p.evaluate(()=>[document.body.dataset.screen,document.querySelector('.modal-backdrop > *')?.className]));
+       console.log('FAILED',name,key,e.message.slice(0,120),await p.evaluate(()=>[document.body.dataset.screen,document.querySelector('.modal-backdrop > *')?.className]));
      }
      await p.screenshot({path:'/out/'+name+'.png'});
    }
@@ -155,7 +155,7 @@ const wait = ms=>new Promise(resolve=>setTimeout(resolve,ms));
      const rows=fs.readFileSync('/out/routes.jsonl','utf8').trim().split('\n').map(line=>JSON.parse(line));
      const missing=Object.entries(expected).filter(([action,to])=>!rows.some(r=>r.event==='click'&&r.action===action&&r.to===to));
      assert.deepEqual(missing,[]);
-     console.log(Object.keys(expected).length,'acties met verwacht doelscherm bevestigd');
+     console.log(Object.keys(expected).length,'actions reached the expected screen');
    }
  }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

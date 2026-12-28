@@ -68,7 +68,7 @@ assert(E.signPlayer(g,p.id,E.askingFee(g,p,price)).ok);
 assert.equal(E.askingFee(g,p,price),price);
 g.cups=[];g.currentRound=g.fixtures.length;
 assert.match(E.phoneQuote(g,'bet').error,/no game/);
-console.log('Wedden, beker, oefenduels, kas, omkoping en transfers OK');
+console.log('Betting, cup, friendlies, cash, bribery and transfers passed');
 g=E.createGame(0,2);
 g.season=2;
 assert.equal(E.phoneQuote(g,'bet').max,321000);

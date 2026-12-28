@@ -48,7 +48,7 @@ const assert = require('node:assert/strict');
     });
     require('node:fs').writeFileSync('/out/speed.json',JSON.stringify(result));
     console.log(result.calls,result.median);
-    assert(result.calls > 0 && result.calls <= 3000, "Controleer herhaalde waardeberekeningen bij scrollen");
+    assert(result.calls > 0 && result.calls <= 3000, "Check for repeated valuations while scrolling");
     assert.equal(result.first.length,23);assert.notDeepEqual(result.first,result.last);assert.deepEqual(errors,[]);
   } finally {await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

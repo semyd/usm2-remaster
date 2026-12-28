@@ -50,6 +50,6 @@ const assert = require('node:assert/strict');
     await p.waitForSelector('[data-action=finalExit]',{timeout:65000});
     await shot('final');await action('finalExit');await action('journalistChoice');
     await checkScreen('results');assert.deepEqual(errors,[]);
-    console.log('Twee getekende stappen, herladen, live aftrap, eindstand en terugweg geslaagd.');
+    console.log('Two drawn steps, reload, live kick-off, final score and return path passed.');
   }finally{await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

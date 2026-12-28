@@ -1311,7 +1311,7 @@
     };
   }
 
-  // De rechthoek van een tribune kan over het veld vallen. Test de zichtbare pixels.
+  // A stand can overlap the pitch. Hit-test only visible pixels.
   const groundMasks=new WeakMap();
   function groundPixel(cell,px,py) {
     const rect=cell.rect;
@@ -1580,7 +1580,7 @@
         });
       }
     }
-    // De bouwplaats bestaat uit randen, hoeken en zand uit de grondatlas.
+    // Construction sites use edges, corners and dirt from the ground atlas.
     for (const site of ground.buildings) {
       if (!(site.weeks > 0)) continue;
       const {row,col}=site, def=Engine.GROUND_FACILITIES.find(f=>f.id===site.facilityId);
@@ -1953,7 +1953,7 @@
     return "";
   }
 
-  // Bouw de miniaturen uit dezelfde stroken als de isometrische kaart.
+  // Build thumbnails from the same strips as the isometric map.
   function groundMiniature(ground, index, facility) {
     if (!GROUND_DATA) return "";
     const pieces = [];
@@ -1965,8 +1965,8 @@
     }
     if (facility) {
       const shape = Engine.facilityShape(facility.typeId,0);
-      // De plaatsingsmatrix en de tekenvolgorde verschillen. De basislijnen
-      // komen uit de posities van deze stroken in de stadionkaarten.
+      // Placement order differs from draw order. Derive the baselines
+      // from the strip positions on the original stadium maps.
       const offsets = [[0],[0,4],[0,8,8,0],null,[0,8,12,8,0],[0,4],[0,8,8],
         [0,8,12,8],[0,8,12,8,0],null,[0,4,0]];
       if (facility.id === "road") {
@@ -2193,8 +2193,8 @@
       return age >= d.min && age <= d.max && value >= scoutValues[d.low] &&
         value <= (scoutValues[d.high] ?? Infinity) && (!d.contract || weeks <= d.contract * 52);
     });
-    // Minder ervaren scouts schatten de prioriteiten minder nauwkeurig in.
-    // Een vast verschil per speler voorkomt nieuwe uitkomsten bij herhaald klikken.
+    // Less experienced scouts estimate priorities less accurately.
+    // A fixed error per player keeps repeat clicks consistent.
     const score = p => d.skills.reduce((sum,k,i) => sum + (3-i)*Number(p.attrs[k] || 0),0)
       + ((Math.imul(p.id+1,7919)+scout.id*37)%101-50)*(100-scout.ability)/100;
     pool.sort((a,b) => score(b)-score(a) || avg(b.attrs)-avg(a.attrs) || a.id-b.id);
@@ -3249,7 +3249,7 @@
           const hi = Number.isFinite(Number(range.max)) ? Number(range.max) : 100;
           if (v < lo || v > hi) return false;
         }
-        // Eén waardering per kandidaat per weergave, ook bij gelijke sorteerwaarden.
+        // Evaluate each candidate once per view, even when sort keys tie.
         x.value=playerValue(x.p);
         if (filter.sortBy==="Age") x.age=ageOf(x.p);
         return x.value>=Number(filter.minValue||0) && x.value<=Number(filter.maxValue||20000000);
@@ -4871,10 +4871,10 @@
       }
       if ([45,90,105,120].includes(prevMinute)) {
         const scene=matchScene?.match===m?matchScene:null;
-        // Geef de laatste aanval tijd om af te lopen, ook bij achtvoudige snelheid.
+        // Allow the last attack to finish even at eight times normal speed.
         if (scene && pendingMatchVisual(scene)) {
           if (live.boundaryTicks++<12) return;
-          // Blijf bij een gepauzeerd browsertabblad niet op oude beelden wachten.
+          // Skip stale frames after a background tab resumes.
           scene.eventCursor=scene.events.length;
           scene.eventQueue.length=0;
         }
@@ -5395,7 +5395,7 @@
     }
     if (order==="Shoot" && (owner.team?1-owner.u:owner.u)>0.62) {
       seq.used.add(owner.n);
-      // De motor weegt Shoot mee. Alleen een geregistreerd schot mag de bal op doel sturen.
+      // Shoot affects the simulation. Only a recorded shot can send the ball towards goal.
       owner.facing=owner.team===0?2:6;
       owner.kickCool=0.25;
       return true;
@@ -5473,8 +5473,8 @@
     ball.z = 0;
   }
 
-  // Toon bij versneld afspelen een recente pass uit de berekende reeks.
-  // Een onderschepper beweegt naar het snijpunt met de passlijn.
+  // Show a recent simulated pass during fast playback.
+  // Move the interceptor to the point where they meet the pass.
   function recordedPass(scene,owner) {
     const passes=scene.match?.passes;
     if (!passes?.length || scene.passCursor>=passes.length) return false;

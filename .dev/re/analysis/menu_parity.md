@@ -1,194 +1,156 @@
-# USM2 gameplay and interface notes · Build 244
+# Development notes · USM2 HD Remaster
 
-[Negotiating a sale](bediening244.md) explains the two rejection buttons, improved bids and saved offers.
+[Project overview](../../../README.md) · [Screenshots](../../../README.md#screenshots) · [Test scripts](../tools/)
 
-[DOS transfer and career research](market243.md) explains bidding, repeat offers, squad limits and the manager contract flow.
+These notes record the behaviour tested in each build. Later entries supersede earlier ones. For instance, [build 243](build-243.md) introduced a manual counteroffer. [Build 244](build-244.md) replaced it with two distinct rejection actions.
 
-[Incoming transfer offers](bediening243.md) covers the fax inbox, competing bids, counteroffers and sale deadlines.
+## Build index
 
-Zie [Bouwplaatsen](bediening242.md) voor de bouwduur, oplevering, omzet en sloop.
-
-Zie [Verlenging en strafschoppen](bediening241.md) voor beslissende bekerwedstrijden.
-
-Zie [Ingooien](bediening240.md) voor uitballen, korte en lange ingooien en de statistieken.
-
-Zie [Balbezit en onderscheppingen](bediening239.md) voor de passkeuze, keepers en wedstrijdrapporten.
-
-Zie [Wedstrijdmotor en standaardsituaties](bediening238.md) voor de koppeling tussen wedstrijdlog, nemers en veldweergave.
-
-Zie [Livewedstrijden](bediening237.md) voor de wedstrijdklok, tactische ingrepen en wissels.
-
-Zie [Telefoon en clubkas](bediening236.md) voor de quoteringen, afrekening en beperkingen van Rigging.
-
-Zie [Team Talk en winstpremies](bediening235.md) voor de spelerinstructies en boekhouding.
-
-Zie [Tactiekbord](bediening234.md) voor de opdrachten, wedstrijdsimulatie en beperkingen.
-
-Zie [Oefenwedstrijden](bediening233.md) voor de fax, kalender en wedstrijdafhandeling.
-
-Zie [Aanvullende klikcontrole](bediening232.md) voor de 108 acties en de correcties aan het bank- en uitslagenscherm.
-
-Zie [Scouting en klikcontrole](bediening231.md) voor de vergelijking van build 231.
-
-Zie [Kleedkamer, kantoor en SERRATEXT](bediening229.md) voor de wijzigingen, kliktests en afwijkingen van build 229.
-
-Zie [Kleedkamer en aftrap](bediening228.md) voor de wijzigingen en kliktests van build 228.
-
-Vergelijk met de Engelse DOS-opnamen in [audit_menu](screens/audit_menu/) en de [knoppeninventaris](screens/menu_button_audit.md). De inventaris beschrijft een eerdere webversie. De referentie komt uit UltSocM2. Controleer verschillen tussen DOS-versies voordat je een afwijking als fout aanmerkt.
-
-## Testmethode
-
-Voer vanuit de projectmap `sh .dev/re/tools/test_startup.sh` en `sh .dev/re/tools/test_menu.sh` uit. De tests gebruiken een eigen browserprofiel. De eerste test doorloopt de startschermen op 640 × 480, maakt een carrière bij Aston Villa, herlaadt die en klikt de werkbalk aan. Afbeeldingen staan in de per run gemelde map. De tweede test controleert de Engelse weblauncher en media.
-
-**Getest** betekent dat de genoemde handeling in Chrome is gecontroleerd. De schermnaam alleen bewijst geen overeenkomst van de vormgeving of alle onderliggende functies. **Deels** geeft een bekende beperking aan. **Open** betekent dat referentie en webversie nog naast elkaar beoordeeld moeten worden.
-
-## Starten en laden · build 215
-
-| DOS-opname | Getest | Resterend |
+| Build | Area | Main check |
 | --- | --- | --- |
-| start_02–04 | Twee startknoppen, leeg laadvenster, afsluitvraag, laden en verwijderen annuleren | Deels. Eén lokale carrière, geen DOS-savebestanden |
-| start_05–06 | Keuze 1–8, naam invoeren en hergebruiken | Deels. De simulatie ondersteunt één manager |
-| start_07 | 114 clubs, bladeren, Aston Villa kiezen | Open. Volledige volgorde vergelijken |
-| start_08–09 | Stadion en tackling aanpassen, dataset opslaan, standaard herstellen en opnieuw laden | Deels. Character en Nationality zijn uitgeschakeld. Bestanden blijven in de browser |
-| start_10–11 | Zes bedragen, £1 miljoen kiezen, Rigging schakelen en stadion openen | Open. Effect van elke optie afzonderlijk testen |
-| ground_00 | Stadion en 24 klikgebieden | Zie de controles voor build 217 |
+| [244](build-244.md) | Negotiating sales | Repeat bids, withdrawal, fees and contract duration |
+| [243 research](market243.md) | DOS transfer and career logic | Squad counts, buyer limits, tribunal and job offers |
+| [243](build-243.md) | Incoming bids | Competing offers, acceptance and sale accounting |
+| [242](build-242.md) | Ground construction | Placement, completion, demolition and shop revenue |
+| [241](build-241.md) | Cup decisions | Extra time, penalties and stored results |
+| [240](build-240.md) | Throw-ins | Short and long routines, touchlines and reports |
+| [239](build-239.md) | Possession | Passing, interceptions and saves |
+| [238](build-238.md) | Match log | Shots, restarts and designated takers |
+| [237](build-237.md) | Live simulation | Tactical changes, minutes played and substitutions |
+| [236](build-236.md) | Phone | Bets, rigging options and settlement |
+| [235](build-235.md) | Team Talk | Instructions, bonuses and accounts |
+| [234](build-234.md) | Tactics Editor | Movement sequences and passing instructions |
+| [233](build-233.md) | Friendlies | Scheduling, cancellation and fitness |
+| [232](build-232.md) | Navigation | Follow-up on 108 outstanding actions |
+| [231](build-231.md) | Scouting | Observations, comparison bars and transfer list speed |
+| 230 | Typography | Bitmap heading shadows, highlights and spacing |
+| [229](build-229.md) | Staff and SERRATEXT | Contracts, scouting, player cards, telephone and page navigation |
+| [228](build-228.md) | Changing room | Hotspot coordinates and pre-match controls |
+| [227](build-227.md) | Club management | Fax, stadium, prices, fixtures, sponsorship and training |
 
-## Werkbalk · build 216
+## How to interpret the checks
 
-Nummering begint links bij 0, zoals in de bestandsnamen tool_00 tot en met tool_23. Alle onderstaande bestemmingen zijn in de testbuild aangeklikt.
+Run `sh .dev/re/tools/test_startup.sh` and `sh .dev/re/tools/test_menu.sh` on the configured Synology host. They use isolated browser profiles. The first runs the 640 × 480 setup screens, starts an Aston Villa career, reloads it and clicks the toolbar. The second checks the English launcher and media. Each run prints the capture directory.
 
-| Nr. | Geteste bestemming of actie | Volgende controle |
+A successful navigation check means Chrome reached the expected screen. Visual accuracy, game rules, different inputs and return paths require separate checks. The DOS reference sessions often use Arsenal, while browser tests use several clubs. Compare layout and controls independently of names, prices and capacities.
+
+## Build 215 · Starting and loading
+
+The original reference sequence covered the following checks.
+
+| Reference | Exercised in Chrome | Limits at this stage |
 | --- | --- | --- |
-| 0 | Kantoor naar stadion | Bovenbalk met manager, club en datum |
-| 1 | Tribunes, tien bouwopties, statistieken, plaatsen, annuleren en slopen | Loges en combinaties van aanpassingen |
-| 2 | Kantoor | Zie build 218 |
-| 3 | SERRATEXT P300 | Paginanummers en terug |
-| 4 | Spelersdossier boven het kantoor | Zie build 218 |
-| 5 | Fax Business Rates zonder volgende fax | Meerdere faxen |
-| 6 | Leeg prikbord blijft dicht | Eerste echte melding |
-| 7 | Lege dag, bureau, werkbalk, uitslag en Exit | Zie build 220 |
-| 8 | Transfers, filter, speler bekijken, bod annuleren, tegenbod en tekenen | Verkoop en DOS-regels voor onderhandelingen |
-| 9 | Wedstrijden | Bladeren en team kiezen |
-| 10 | Voorzitter en shirtsponsor | Gesprekken en aanbodberekening |
-| 11 | Kaartprijzen | Vakken, grafieken en bedragen |
-| 12 | Reclame, tekenen, weekopbrengst en einde contract | Assistent vergelijken met DOS |
-| 13 | Kleedkamer, EHBO en kantoordeur | Overige klikgebieden |
-| 14 | Tactiek, tabbladen, slepen en ongedaan maken | Spelpatronen |
-| 15 | Training, focus en assistent met en zonder coach | Intensiteit |
-| 16 | Opstelling, sorteren, wisselen, bekijken en teamgesprek | Afdrukken en starten vanuit opstelling |
-| 17 | Lege blessuremelding en terug naar kleedkamer | Geblesseerde en vermoeide spelers |
-| 18 | Selecteren, criteria, aanbeveling, speler bekijken, volgen en terug | Wedstrijdobservaties en buitenlandse spelers |
-| 19 | Bank | Boeken, lening en krediet |
-| 20 | Rekeningen, week en jaar wisselen, details | Volledige financiële simulatie |
-| 21 | Wedstrijdscherm | Wedstrijdgegevens en aftrap apart vergelijken |
-| 22 | Stadion blijft staan. Spelers en transfers via kantoor terug | Andere submenu’s en modale vensters |
-| 23 | Opslaan | Deels. Meerdere slots, opnieuw starten en afsluiten vergelijken |
+| start_02–04 | Both start buttons, empty load window, quit prompt, cancelling load and deletion | One browser save slot. DOS saves cannot be loaded. |
+| start_05–06 | Select 1–8 managers, enter and reuse names | One active manager in the simulation. |
+| start_07 | Browse 114 clubs and choose Aston Villa | The full sort order still needed comparison. |
+| start_08–09 | Edit stadium and tackling, save a dataset, restore defaults and reload | Character and Nationality disabled. Datasets stay in the browser. |
+| start_10–11 | Six budgets, £1 million selection, Rigging switch and ground entry | Effects of individual options needed separate checks. |
+| ground_00 | Stadium and 24 hotspots | See builds 216 and 217. |
 
-## Bovenbalk en terugknoppen · build 217
+## Build 216 · Toolbar reference
 
-- Vergelijk de opnamen tool_06, tool_07 en tool_20 met de webopnamen ground, notice-hover en injuries. De naam van een knop verschijnt rechtsboven in het datumveld. De test controleert de tekst en positie bij de knoppen 1, 6, 7, 20 en 23 en controleert dat de hulp verdwijnt als de muis weggaat.
-- Getest met A Test en Aston Villa. De webversie gebruikt de eerstvolgende wedstrijddatum uit de carrière. Dit is bij deze test 17 augustus 1996. De DOS-opname van Arsenal toont 3 augustus 1996. De startkalender blijft open voor onderzoek.
-- Escape en knop 22 sluiten eerst het bouwpaneel of de fax. Vanuit het kantoor brengen beide je naar het stadion. Op het stadion zelf doet knop 22 niets en opent Escape de afsluitvraag. De terugweg vanuit het bouwpaneel en de fax is getest in Chrome. Controleer die nog in DOSBox.
-- De werkbalk gebruikt de meegeleverde bitmapletters. De stadionweergave stopt bij de onderrand van de werkbalk. De timing van de knopnamen en de teksten van de overige knoppen moeten nog per scherm worden vergeleken.
+The numbers match the original capture IDs, starting at zero on the left. Each destination was clicked. The final column records follow-up work identified at the time.
 
-## Managerskantoor · build 218
+| ID | Destination and test | Follow-up |
+| ---: | --- | --- |
+| 0 | Office to stadium | Manager, club and date |
+| 1 | Stands, ten building types, stats, placement, cancellation and demolition | Executive boxes and combined improvements |
+| 2 | Manager’s office | Build 218 |
+| 3 | SERRATEXT P300 | Page numbers and return paths |
+| 4 | Players file over office | Build 218 |
+| 5 | Business Rates fax with no next message | Multiple messages |
+| 6 | Empty notice board stays closed | First actual notice |
+| 7 | Empty day, desk, toolbar, result and Exit | Build 220 |
+| 8 | Transfer filter, player card, cancellation, counteroffer and signing | Sales and DOS terms |
+| 9 | Fixtures | Pagination and team selection |
+| 10 | Chairman and shirt sponsor | Conversations and offer calculation |
+| 11 | Ticket prices | Sections, charts and amounts |
+| 12 | Advertising contract, weekly income and expiry | Assistant behaviour |
+| 13 | Changing room, first aid and office door | Other hotspots |
+| 14 | Tactics, tabs, dragging and undo | Patterns of play |
+| 15 | Training focus and assistant with and without a coach | Intensity |
+| 16 | Team selection, sort, swap, view and team talk | Printing and starting a match here |
+| 17 | Empty injury message and return | Injured and fatigued players |
+| 18 | Scout selection, criteria, recommendations, viewing and watching | Match observations and foreign players |
+| 19 | Bank | Transactions, loan and overdraft |
+| 20 | Accounts, weekly and annual views, details | Financial rules |
+| 21 | Match screen | Details and kick-off |
+| 22 | Stay at ground or return from Players and Transfers via office | Other submenus and dialogues |
+| 23 | Save | Multiple slots, restart and quit |
 
-De test opent het kantoor met Aston Villa. Vergelijk office, fax, telephone, answerphone, drawer-0 t/m drawer-3 en details met de afbeeldingen office_01 t/m office_07 en tool_04 in audit_menu.
+## Build 217 · Status line and navigation
 
-| Onderdeel | Getest in Chrome | Open |
+Hovering replaces the date with a button label. The test checks its position and disappearance on buttons 1, 6, 7, 20 and 23. The toolbar uses bitmap lettering. The stadium begins below the toolbar. Tooltip timing and the remaining labels still needed comparison.
+
+Aston Villa’s next fixture gave a start date of 17 August 1996. The Arsenal DOS capture showed 3 August 1996. Recheck using identical clubs and calendars.
+
+Escape and button 22 first close the building panel or fax. In the office both return to the stadium. At the stadium button 22 does nothing and Escape opens the quit prompt. These are Chrome observations.
+
+## Build 218 · Manager’s office
+
+- Hovering over the fax replaces the date. Clicking the plant opens nothing. An empty notice board shows No Messages Received. Team photo colours are approximate for some clubs.
+- The machine opens its menu. The toolbar opens unread mail. Reading the last message disables the shortcut. View Faxes then shows an empty inbox.
+- The phone has five buttons. Place Bet opens the betting slip. With Rigging off, Answerphone shows No Phone Calls Received. Rig Match and Offer 'Bung' were inactive in this build.
+- The four drawers open Players, Club, Manager and Misc. Toolbar button 4 matches the first drawer.
+- Check Wages, Stats, Apprs, Morale, player details, listing and unlisting. Only the wage page had a direct reference. Position was estimated. Missing nationality and contract length showed dashes. The wage demand stood in for unknown wages.
+
+## Build 219 · Changing room, tactics and training
+
+The first-aid cabinet opens injuries. The door opens the office. The extra web button bar was removed. All checks use the same isolated browser profile.
+
+The four tactics modes open separate panels. Select shirt 4, open Save and exit. The formation list scrolls above fixed controls. Later builds added step editing and set pieces.
+
+Every training row is selectable. The test sets Fitness for the second player, opens Team and returns. Focus uses web training choices. DOS intensity effects need verification.
+
+Team Selection sorts by name while preserving shirt numbers. The test opens View, confirms a swap, verifies the new numbers and opens Team Talk. It stops before the full match. Missing scout region lists found during this run were restored before repeating the toolbar checks.
+
+## Build 220 · Office newspaper
+
+The source uses NEWS.PIC with palette 4 from ALL.PAL, the desk layer from MANAICON.ANM and the two upper-left frames of storyboard 14. The desk image occupies 252 × 92 pixels at (46, 386).
+
+Chrome simulates two rounds in a temporary career, opens the newspaper via the desk and button 7, compares the latest score and returns with Exit and Escape. The [pixel test](../tools/test_newspaper.py) uses Pillow to compare the decoded background and visible masthead and stadium photo.
+
+Web results drive the story. Text positions come from the reference. Match editions carry the following morning’s date. Arrow-key browsing is a web addition. Availability follows web news items.
+
+## Build 221 · Return paths
+
+Chrome follows each route without resetting through the main screen. DOSBox used Arsenal and the browser used Aston Villa.
+
+| Start | Action | Destination |
 | --- | --- | --- |
-| Kantoor | Fax Machine vervangt de datum bij aanwijzen. De plant opent geen venster. Een leeg prikbord toont No Messages Received | De clubkleuren van de teamfoto volgen de wedstrijdweergave en zijn voor een deel van de clubs benaderingen |
-| Fax | Machine opent het keuzemenu. Werkbalk opent het ongelezen bericht. Na lezen wordt de knop grijs en toont View Faxes de lege melding | Meerdere gelijktijdige berichten |
-| Telefoon | Vijf knoppen. Place Bet opent het scherm. Answerphone zonder Rigging toont No Phone Calls Received | Rig Match en Offer 'Bung' zijn uitgeschakeld. De webversie gebruikt met Rigging nog de bestaande berichten van Bill |
-| Dossierkast | Vier laden, tabvolgorde Players, Club, Manager, Misc. Werkbalkknop 4 opent hetzelfde spelersdossier als lade 1 | Voor Manager en Misc gelden de afzonderlijke DOS-opnamen 31 en 32. Zie build 223 |
-| Spelers | Wages, Stats, Apprs, Morale, speler openen, op transferlijst zetten en weer verwijderen | Alleen het loonoverzicht heeft een directe referentie. Positie is een schatting uit de simulatie. Ontbrekende nationaliteit en contractduur staan als streepje. Zonder opgeslagen loon toont het overzicht de looneis |
+| Transfer List | Exit | Manager’s office |
+| Team Selection | Exit or toolbar 22 | Changing room |
+| Changing room | Toolbar 22 | Stadium |
+| Advertising | Toolbar 22 | Chairman |
+| Chairman | Toolbar 22 | Stadium |
+| Accounts | OK or toolbar 22 | Bank |
 
-## Kleedkamer, tactiek en training · build 219
+After loading or leaving Transfers, office mouse and Escape behaviour should match entry through BOSS. Player details should return to the open loan or offer window. A refreshed list must keep selection within the visible rows. These tests avoid submitting a bid. Exact DOS keyboard routes still need checking, particularly Training, Tactics and Physio.
 
-De browsertest gebruikt hetzelfde tijdelijke profiel voor alle onderstaande acties. De live carrière van de gebruiker blijft buiten de test. Vergelijk tactics, training en selection met tool_14, tool_15 en tool_16.
+## Build 222 · Scouts and stadium
 
-- Kleedkamer. De EHBO-kast opent het blessureoverzicht. De kantoordeur opent het managerskantoor. De extra balk met webknoppen is verwijderd.
-- Tactiek. De vier modusknoppen openen hun eigen venster. De test selecteert rugnummer 4, opent het opslagvenster en verlaat het scherm. De formatielijst scrolt onafhankelijk van de onderste knoppen. De stapsgewijze DOS-editor met slepen, looplijnen en spelhervattingen is nog niet gereconstrueerd.
-- Training. Alle spelers uit de tabel zijn selecteerbaar. Getest met Fitness voor de tweede speler, het openen van Team en terugkeren naar de kleedkamer. De kolom Focus gebruikt de bestaande trainingskeuzes van de simulatie. De oorspronkelijke DOS-kolom Int en de effecten van intensiteit blijven open.
-- Opstelling. De test sorteert op naam en vergelijkt de koppeling tussen spelers en rugnummers, opent View, bevestigt een wissel en controleert dat de nummers zijn gewijzigd. Team Talk opent. De test controleert geen volledige wedstrijd vanuit dit scherm.
-- Regressie. De eerste test van deze ronde vond ontbrekende regiolijsten in Scouts. De lijsten zijn hersteld en de volledige werkbalktest is opnieuw uitgevoerd.
+Select a scout to enable New Search. Criteria appear in the selected row. Defender prioritises TA, PS and ST. Changing position updates priorities. Escape or Cancel returns to the scout. Search opens a recommendation. View Player returns to it. Watch starts with no observations and a second scout can search independently. Exit, Escape and button 22 return to the changing room.
 
-## Krant in het managerskantoor · build 220
+The web ranking weights skills 3, 2 and 1. Scout accuracy and the timing of Approach Player are estimates. This build lacked foreign candidates and per-match observations. Assignments use staff IDs. Legacy careers start without assignments.
 
-- Bronbeelden zijn NEWS.PIC met palet 4 uit ALL.PAL, de bureaulaag uit MANAICON.ANM en de bovenste twee beelden links in [storyboard 14](../reference/video_storyboards/storyboard_3_14.jpg). De bureauafbeelding staat op x 46 en y 386 en is 252 bij 92 pixels.
-- De test gebruikt een kopie van een tijdelijke webcarrière, simuleert twee rondes en opent de krant via het bureau en via knop 7. De uitslag wordt vergeleken met de laatste wedstrijd. Exit en Escape leiden terug naar het kantoor.
-- De controle in `test_newspaper.py` decodeert NEWS.PIC opnieuw en vergelijkt alle pixels van de achtergrondafbeelding en de zichtbare delen met de rode kop en de stadionfoto op de browseropname. Hiervoor zijn Python en Pillow nodig.
-- De uitslag en artikeltekst komen uit de websimulatie. De tekstposities zijn afgeleid van de opname. Een wedstrijduitgave krijgt de datum van de volgende ochtend. Bladeren met de pijltoetsen is een webfunctie. De beschikbaarheid is nog gekoppeld aan de nieuwsberichten van de webgame.
+Ground Improvements shows stands and ten building options. The test changes stands, cancels a proposal, cancels placement by Escape and right-click, opens Stats and returns. Prices are per tile and confirmation shows the total. Only user-placed buildings can be demolished. The simulation allowed one stand project at a time and no separate executive box changes.
 
-## Terugroutes · build 221
+## Build 223 · Filing cabinet
 
-De aparte DOSBox-sessie met Arsenal leverde [nieuwe schermafbeeldingen](screens/routes221/) op. De webtest gebruikt Aston Villa en volgt iedere route zonder tussentijds de knop Main Screen te gebruiken. De nummers beginnen links bij 0.
+The four drawers and matching tabs open the same files. Chrome compares tab positions and dimensions after each transition, including the return to Players.
 
-| Start | Actie | Bestemming | Referentie |
-| --- | --- | --- | --- |
-| Transfer List | Exit | BOSS | transfer-exit |
-| Team Selection | Exit of werkbalk 22 | Kleedkamer | selection-exit en selection-tool22 |
-| Kleedkamer | Werkbalk 22 | Stadion | changing-room-tool22 |
-| Advertising | Werkbalk 22 | Voorzitter | advertising-tool22 |
-| Voorzitter | Werkbalk 22 | Stadion | chairman-tool22 |
-| Accounts | OK of werkbalk 22 | Bank | weekly-ok en accounts-tool22 |
+- Club Records switches pages through 1/2 and 2/2. Select Club changes only the viewed club. Arrows switch divisions.
+- Graph plots league position by round. Clicking it returns to Club Records. Exit from Transfer History does the same.
+- The Manager file used the web game’s three-year contract. Exit closes the file. Clicking Misc information returns to the office.
 
-De test controleert ook dat het kantoor na laden en na Transfers dezelfde muisacties en Escape-route gebruikt als via BOSS. Bij een bod of een huuraanvraag hoort de spelerkaart terug te gaan naar het geopende venster. Een nieuwe lijst mag geen speler buiten de zichtbare rijen geselecteerd houden. Het menu van de huurlijst en het scherm voor een bod worden in een tijdelijk profiel getest zonder een bod te versturen.
+Historical records use matches retained in the career. Missing data stays blank or shows a dash. Ground capacity and season ticket sales are separate figures.
 
-De webversie gebruikt dezelfde terugroute voor Escape en de werkbalk bij de meeste vensters. De volledige DOS-toetsenbediening per venster is nog niet bevestigd. Hetzelfde geldt voor de specifieke routes vanuit Training, Tactics en Physio. De transacties, spelerswaarden en bedragen komen uit de websimulatie.
+## Builds 224–226 · Careers, cups and contracts
 
-## Scouts en stadion · build 222
+- **224** — The [career test](../tools/test_career.cjs) checks promotion, relegation and season rollover. Button 21 opens the summary after the final round. The Club and Manager files show earlier finishes. The career retains five divisions and the managed club’s transfers.
+- **225** — The [cup test](../tools/test_cups_ui.cjs) checks dates, draws, results, groups and the return from a tie. Newly generated seasons use the revised schedule.
+- **226** — The [transfer test](../tools/test_transfers.cjs) follows a purchase, loan and renewal through a reload. Exact DOS terms still require comparison.
 
-De DOS-opnamen gebruiken Arsenal. De browsertest gebruikt Aston Villa. Vergelijk de bediening en de indeling afzonderlijk van de namen, bedragen en capaciteit.
+## Further checks
 
-| Actie | Waarneming in DOS | Webcontrole |
-| --- | --- | --- |
-| [Scout kiezen](screens/routes222/usm2-UqgmxVYv.png) | New Search wordt beschikbaar | Eerst uitgeschakeld, daarna actief |
-| [New Search](screens/routes222/usm2-hdgcWTQs.png) | Criteria in de gekozen rij | Positie wisselen, met Escape of Cancel terug naar de gekozen scout |
-| [Defender](screens/routes222/usm2-xuahifCk.png) | TA, PS en ST | Prioriteiten veranderen met de positie |
-| [Search](screens/routes222/usm2-032gM9tr.png) | Aanbeveling, View Player en Watch | Spelerskaart sluiten en terug naar dezelfde aanbeveling |
-| [Watch](screens/routes222/usm2-bwTcTT3E.png) | Nog geen observatie | Tweede scout kan een eigen zoekopdracht uitvoeren |
-| [Exit](screens/routes222/scouts-exit.png) | Kleedkamer | Ook via Escape en werkbalk 22 |
-| [Ground Improvements](screens/core/40_ground_improvements.png) | Tribune en tien bouwopties | Van tribune wisselen, voorstel annuleren en plaatsing met Escape of rechtsklik afbreken |
-| [Stats](screens/core/41_ground_building_stats.png) | Aantallen en prijzen | Exit keert terug naar het bouwvenster |
-
-De webversie rangschikt kandidaten met gewichten 3, 2 en 1 voor de gekozen vaardigheden. De waardering van de scout en het vrijgeven van Approach Player na een speelronde zijn benaderingen. Buitenlandse spelers en individuele observaties per wedstrijd ontbreken. De opdracht staat in het opgeslagen spel per personeelsnummer. Oudere carrières beginnen zonder opdrachten.
-
-De bouwlijst toont prijzen per tegel. De bevestiging vermeldt het totaal. Een gebruiker kan alleen zelf geplaatste gebouwen slopen. De bestaande simulatie ondersteunt één tribuneaanpassing per keer en geen losse wijziging van loges.
-
-## Dossierkast · build 223
-
-De vier laden en de tabknoppen openen dezelfde dossiers. De test vergelijkt de positie en afmetingen van de tabstrip bij elke overgang, ook bij teruggaan naar Players.
-
-| DOS-opname | Bediening |
-| --- | --- |
-| [Club](screens/core/30_office_club_file.png) | Klik rechtsboven op 1/2 voor [pagina twee](screens/routes223/usm2-0h631YCv.png) en op 2/2 om terug te gaan. |
-| [Select Club](screens/routes223/usm2-MkuVBrSN.png) | Pijlen wisselen van competitie. Een club kiezen verandert uitsluitend de weergave van Club Records. |
-| [Graph](screens/routes223/usm2-30M4QScf.png) | De grafiek toont de positie per gespeelde ronde. Een klik brengt Club Records terug. |
-| [Transfer History](screens/routes223/usm2-DQyYPFsr.png) | Exit gaat [terug naar de club](screens/routes223/usm2-gYUscFZ9.png). |
-| [Manager](screens/core/31_office_manager_file.png) | De contractduur volgt het bestaande driejarige contract van de webversie. Exit sluit het dossier. |
-| [Misc](screens/core/32_office_misc_file.png) | Klik op de informatie om [terug te keren naar kantoor](screens/routes223/usm2-X8l3TRrE.png). |
-
-Sinds build 224 bewaart de simulatie de standen van vijf divisies en de transfers van de eigen club. De historische records zijn beperkt tot de in de carrière bewaarde wedstrijden. Ontbrekende gegevens blijven leeg of krijgen een streepje. De stadioncapaciteit is geen verkoopcijfer voor seizoenkaarten.
-
-## Carrière · build 224
-
-[De automatische duurtest](carriere224.md) controleert promotie, degradatie en de seizoensovergang. Na de laatste speelronde opent werkbalkknop 21 het seizoensoverzicht. Club en Manager tonen eerdere eindstanden in de dossierkast.
-
-## Bekers · build 225
-
-[De bekercontrole](bekers225.md) beschrijft de kalender, lotingen, uitslagen, groepsstanden en de terugweg vanaf een bekerwedstrijd. De nieuwe indeling van de speeldagen vervangt de kalender van build 224 voor nieuw gestarte seizoenen.
-
-## Transfers · build 226
-
-[De transfertest](transfers226.md) volgt een bod, huur en contractverlenging tot en met het opnieuw laden van de carrière. De precieze voorwaarden in DOS zijn nog open.
-
-## Bediening · build 227
-
-[Vergelijkingen met DOSBox en de resterende verschillen](bediening227.md) voor de fax, bouwmodus, verkoop, wedstrijden, sponsoring, training, tactiek en spelerswissels.
-
-## Vervolg
-
-1. Vergelijk de resterende knopnamen en de terugweg vanuit modale vensters in DOSBox. Leg per afwijking de uitgangssituatie, klik en verwachte uitkomst vast.
-2. Controleer de DOS-editor voor spelpatronen en trainingsintensiteit. Test ook situaties met nieuws, transfers en blessures.
-3. Vergelijk voor elk gewijzigd submenu dezelfde club, datum en selectie. Bewaar een schermafbeelding en voeg een gerichte test toe voordat de status verandert.
+Compare remaining button names, return paths, training intensity and play patterns against DOSBox. Include news, injuries and transfers. Reproduce each difference with the same club, date and squad. Record the initial state, click, expected result and screenshot before adding a regression test.

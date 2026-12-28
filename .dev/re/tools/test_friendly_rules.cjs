@@ -67,4 +67,4 @@ while(!E.computeRound(g).seasonOver){
 assert(count>0);
 assert(E.arrangeFriendly(g,0,'H').error);
 assert.deepEqual(E.rolloverSeason(g).friendlies,[]);
-console.log('Oefenduels, oude save, dubbele boekingen, grootboek, kalender en seizoenswissel geslaagd',count);
+console.log('Friendlies, legacy saves, duplicate bookings, ledger, calendar and season rollover passed',count);

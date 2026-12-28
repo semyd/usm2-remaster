@@ -1,4 +1,4 @@
-// Dwing een gelijkspel af in de eerste bekerwedstrijd van een aparte testcarrière.
+// Force a draw in the first cup tie of an isolated career.
 const assert=require("node:assert/strict");
 const path=require("node:path");
 global.window={};
@@ -30,4 +30,4 @@ E.applyRound(restored,replay);
 assert(restored.lastMatch.extraTime);
 assert(Number.isInteger(restored.lastMatch.winner));
 assert(restored.lastMatch.pens || restored.lastMatch.homeGoals!==restored.lastMatch.awayGoals);
-console.log("Replay na laden, omgekeerd thuisvoordeel, verlenging, eenmalige boeking en competitiestand geslaagd.");
+console.log("Replay after reload, reversed venue, extra time, single payment and league standings passed.");

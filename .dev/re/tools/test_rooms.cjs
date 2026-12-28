@@ -47,7 +47,7 @@ for(const f of E.GROUND_FACILITIES){
     assert(g.ground.map.every(v=>v===E.GROUND_MAP_EMPTY));
   }
 }
-console.log("Alle divisies, bekerdata, reclamecapaciteit, betalingen en tien bouwtypen op even en oneven rijen geslaagd.");
+console.log("All divisions, cup dates, advertising capacity, payments and ten building types on even and odd rows passed.");
 
 g=E.createGame(2);
 const bar=E.outletList(g.ground).find(o=>o.id==="bars");
@@ -60,4 +60,4 @@ assert.equal(day[bar.key].Beer[1],210);
 assert(day[bar.key].Beer[0]>0);
 assert.equal(g.finances.lastFacilityIncome,g.finances.ledger.week.merchandiseCatering);
 assert.equal(g.finances.lastFacilityIncome,g.finances.lastFacilityLines.reduce((sum,r)=>sum+r.amount,0));
-console.log("Opslag van prijzen en boeking van de thuisverkoop geslaagd.");
+console.log("Price persistence and home sales accounting passed.");

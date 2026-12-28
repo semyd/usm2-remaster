@@ -68,7 +68,7 @@ for(const side of [0,1]){
 }
 console.log(totals);
 assert(Object.values(totals).every(n=>n>0));
-// Controleer de echte klokcode met een schot op de grens van beide helften.
+// Test the match clock with a shot at the end of each half.
 for(const end of [45,90]){
  const m={events:[]};
  const live={phase:'live',minute:end-1,speed:8,computed:{selectedMatch:m}};
@@ -89,4 +89,4 @@ for(const end of [45,90]){
  tick();assert.equal(whistle,0);
  scene.ball.flight=null;tick();assert.equal(whistle,1);
 }
-console.log('Laatste aanval in beide helften gecontroleerd');
+console.log('Last attack checked in both halves');

@@ -1,4 +1,4 @@
-// Meet de bediening in het tijdelijke testprofiel. Geen invoer, namen of opslag vastleggen.
+// Trace controls in a temporary profile. Exclude inputs, names and saved games.
 const fs=require('node:fs');
 module.exports=async page=>{
   const file='/out/routes.jsonl';

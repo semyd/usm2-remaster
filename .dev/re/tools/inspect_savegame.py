@@ -1,4 +1,4 @@
-"""Onderzoek Engelse USM2 v1.07-saves. Schrijft uitsluitend naar stdout."""
+"""Inspect English USM2 v1.07 saves. Write results to standard output only."""
 import argparse
 import csv
 import hashlib
@@ -12,97 +12,97 @@ GAME = DEV / 'game'
 ELF = DEV / 're/build/usm2e_full_flat.elf'
 HASH = 'defb28e1fc61b8ffcd0c4c6a8803e50d67e8dafe597dd9d5edaf06760b805ef7'
 SIZE = 1347636
-DB = {'spelers': ('PLAYERN', 28), 'clubs': ('TEAMN', 20), 'reclame': ('ADVERT', 14)}
-NAMES = {0: 'aantal_managers', 1: 'managerindex', 10: 'clubs',
-         48: 'reclame', 52: 'wedstrijdstats'}
-# Vijf prijsgroepen met een afstand van 420 bytes, zie savegames_round211.md.
-TRIBUNES = ('staan', 'overdekt_staan', 'zit', 'overdekt_zit', 'loge')
-PRIJZEN = [
-    (63 + 420 * groep + 4 * kolom, 1, 4, f'{tribune}_{tarief}')
-    for groep, tribune in enumerate(TRIBUNES)
-    for kolom, tarief in enumerate(('competitie', 'beker', 'seizoen'))
+DB = {'players': ('PLAYERN', 28), 'clubs': ('TEAMN', 20), 'advertising': ('ADVERT', 14)}
+NAMES = {0: 'manager_count', 1: 'manager_index', 10: 'clubs',
+         48: 'advertising', 52: 'match_stats'}
+# Five price groups at 420-byte intervals.
+STANDS = ('terrace', 'covered_terrace', 'seating', 'covered_seating', 'box')
+PRICES = [
+    (63 + 420 * group + 4 * column, 1, 4, f'{stand}_{rate}')
+    for group, stand in enumerate(STANDS)
+    for column, rate in enumerate(('league', 'cup', 'season'))
 ]
 
-# Eerste zichtbare thuiswedstrijd. De andere posities in de tijdreeksen
-# zijn nog niet getoetst aan volgende thuiswedstrijden.
-TRIBUNEGEGEVENS = [
-    (63 + 420 * groep + extra, 1, 4, f'{tribune}_{veld}')
-    for groep, tribune in enumerate(TRIBUNES)
-    for extra, veld in [(12, 'seizoenkaarten_verkocht'), (36, 'bezoekers_0'),
-                         (228, 'entree_0')]
+# First visible home fixture. Later entries in these series
+# still need to be checked against subsequent home games.
+STAND_DATA = [
+    (63 + 420 * group + extra, 1, 4, f'{stand}_{field}')
+    for group, stand in enumerate(STANDS)
+    for extra, field in [(12, 'season_tickets_sold'), (36, 'attendance_0'),
+                         (228, 'gate_receipts_0')]
 ]
 
-# Gecontroleerde posten uit de week- en seizoensoverzichten van Arsenal.
-POSTEN = {0xaf9c: 'entree', 0xafa4: 'spelerslonen', 0xafbc: 'overige_kosten',
-          0xaffc: 'stadionkosten', 0xb00c: 'seizoenkaarten', 0xb024: 'overige_lonen'}
-BOEKINGEN = [(pos + extra, 1, 4, f'{naam}_{periode}')
-             for pos, naam in POSTEN.items()
-             for extra, periode in [(0, 'week'), (4, 'seizoen')]]
-OEFENINGEN = ('corners', 'vijf_tegen_vijf', 'penaltys', 'buitenspel', 'passen',
-              'verdedigen', 'patronen', 'vrij', 'vrije_trappen', 'conditie',
-              'balvaardigheid', 'soloacties', 'lange_bal', 'aanvallen',
-              'spelhervattingen', 'individueel')
-DOELEN = ('geen', 'KP', 'TA', 'PS', 'SH', 'PC', None, 'TH', 'ST', None, 'BC')
-INTENSITEIT = ('laag', 'normaal', 'hoog')
+# Verified entries from Arsenal's weekly and seasonal accounts.
+ACCOUNTS = {0xaf9c: 'gate_receipts', 0xafa4: 'player_wages', 0xafbc: 'other_costs',
+          0xaffc: 'stadium_costs', 0xb00c: 'season_tickets', 0xb024: 'other_wages'}
+ENTRIES = [(pos + extra, 1, 4, f'{name}_{period}')
+             for pos, name in ACCOUNTS.items()
+             for extra, period in [(0, 'week'), (4, 'season')]]
+EXERCISES = ('corners', 'five_a_side', 'penalties', 'offside', 'passing',
+              'defending', 'patterns', 'rest', 'free_kicks', 'fitness',
+              'ball_skills', 'solo_runs', 'long_ball', 'attack',
+              'set_pieces', 'individual')
+TARGETS = ('none', 'KP', 'TA', 'PS', 'SH', 'PC', None, 'TH', 'ST', None, 'BC')
+INTENSITY = ('low', 'normal', 'high')
 
-# Relatieve offset, aantal waarden, breedte en veldnaam.
+# Relative offset, count, width and field name.
 FIELDS = {
-    'kop': [(0, 1, 11, 'savenaam'), (11, 1, 3, 'taal'), (16, 1, 18, 'club'),
-            (34, 10, 1, 'kopbytes'), (44, 1, 1, 'slotbyte'), (45, 3, 1, 'restbytes')],
-    'spelers': [(0, 1, 14, 'voornaam'), (14, 1, 14, 'achternaam'),
-                (28, 1, 1, 'leeftijd'), (32, 1, 2, 'clubcode'),
-                (36, 1, 4, 'weekloon'), (40, 1, 2, 'contractweken'),
-                (62, 1, 1, 'vorm')] + [
+    'header': [(0, 1, 11, 'save_name'), (11, 1, 3, 'language'), (16, 1, 18, 'club'),
+            (34, 10, 1, 'header_bytes'), (44, 1, 1, 'slot_byte'), (45, 3, 1, 'remaining_bytes')],
+    'players': [(0, 1, 14, 'first_name'), (14, 1, 14, 'surname'),
+                (28, 1, 1, 'age'), (32, 1, 2, 'club_code'),
+                (36, 1, 4, 'weekly_wage'), (40, 1, 2, 'contract_weeks'),
+                (62, 1, 1, 'form')] + [
         (123+i, 1, 1, label) for i, label in enumerate(
-            ('KP', 'TA', 'PS', 'SH', 'PC', 'FT', 'TH', 'ST', 'waarde_131', 'BC', 'waarde_133'))],
-    'clubs': [(0, 1, 20, 'club'), (20, 1, 20, 'trainer'), (60, 1, 20, 'stadion')],
-    'reclame': [(0, 1, 14, 'bedrijf')],
-    'manager': PRIJZEN + TRIBUNEGEGEVENS + BOEKINGEN + [
-        (27, 1, 4, 'betaalrekening'), (35, 1, 4, 'spaarrekening'),
-        (39, 1, 4, 'roodstandlimiet'), (0xb0b0, 1, 4, 'lening'),
-        (0xb0bc, 28, 1, 'trainingsdoel'), (0xb260, 28, 1, 'intensiteit'),
-        (0xb557, 42, 1, 'trainingsschema'), (0xb581, 16, 1, 'trainingsscores'),
-        (2355, 1, 4, 'gratis_schoolkaarten'),
-        (0xdc9, 10, 1, 'voorzieningen'), (0xdd3, 8, 1, 'tribunevlaggen'),
-        (0xddb, 8, 2, 'capaciteit'), (0xdeb, 8, 2, 'bouwweken')],
-    'wedstrijdstats': [(i, 1, 1, key) for i, key in enumerate(
-        ['naast', 'op_doel', 'vrije_trappen', 'corners', 'balbezit'], 4)]
+            ('KP', 'TA', 'PS', 'SH', 'PC', 'FT', 'TH', 'ST', 'value_131', 'BC', 'value_133'))],
+    'clubs': [(0, 1, 20, 'club'), (20, 1, 20, 'manager'), (60, 1, 20, 'stadium')],
+    'advertising': [(0, 1, 14, 'company')],
+    'manager': PRICES + STAND_DATA + ENTRIES + [
+        (27, 1, 4, 'current_account'), (35, 1, 4, 'savings_account'),
+        (39, 1, 4, 'overdraft_limit'), (0xb0b0, 1, 4, 'loan'),
+        (0xb0bc, 28, 1, 'training_target'), (0xb260, 28, 1, 'intensity'),
+        (0xb557, 42, 1, 'training_schedule'), (0xb581, 16, 1, 'training_scores'),
+        (2355, 1, 4, 'free_school_tickets'),
+        (0xdc9, 10, 1, 'facilities'), (0xdd3, 8, 1, 'stand_flags'),
+        (0xddb, 8, 2, 'capacity'), (0xdeb, 8, 2, 'construction_weeks')],
+    'match_stats': [(i, 1, 1, key) for i, key in enumerate(
+        ['off_target', 'on_target', 'free_kicks', 'corners', 'possession'], 4)]
 }
 
 
 def layout():
     elf = ELF.read_bytes()
     if hashlib.sha256(elf).hexdigest() != HASH:
-        raise ValueError('Onbekende ELF-versie')
-    rows = [('kop', 48, 1, None), ('spelers', 144, 4500, None)]
+        raise ValueError('Unknown ELF version')
+    rows = [('header', 48, 1, None), ('players', 144, 4500, None)]
     for i in range(193):
         addr, width, count = struct.unpack_from('<III', elf, 0xd7e44 + 12*i)
         if addr == 0xffffffff:
             break
-        name = f'manager_{i-2}' if 2 <= i <= 9 else NAMES.get(i, f'tabel_{i}')
+        name = f'manager_{i-2}' if 2 <= i <= 9 else NAMES.get(i, f'table_{i}')
         rows.append((name, width, count, hex(addr)))
-    rows.append(('slotcode', 4, 1, None))
+    rows.append(('end_marker', 4, 1, None))
     pos = 0
     blocks = []
     for name, width, count, addr in rows:
         end = pos + width*count
-        blocks.append(dict(blok=name, start=pos, einde=end, breedte=width,
-                           aantal=count, adres=addr))
+        blocks.append(dict(block=name, start=pos, end=end, width=width,
+                           count=count, address=addr))
         pos = end
     if i != 192 or pos != SIZE:
-        raise ValueError('Inconsistente opslagtabel')
+        raise ValueError('Inconsistent save layout')
     return blocks
 
 
 def read(path):
     data = path.read_bytes()
     if len(data) != SIZE or data[-4:] != bytes.fromhex('78563412'):
-        raise ValueError(f'{path}: ongeldige lengte of slotcode')
+        raise ValueError(f'{path}: invalid length or end marker')
     return data
 
 
 def fields(name, width):
-    key = 'manager' if name.startswith('manager_') else name
+    key = 'manager' if name.removeprefix('manager_').isdigit() else name
     return FIELDS.get(key, [(0, 1, width, name)] if width <= 4 else [])
 
 
@@ -110,78 +110,78 @@ def decode(name, record):
     result = {}
     for offset, n, size, key in fields(name, len(record)):
         raw = record[offset:offset+n*size]
-        if size > 4 or key == 'taal':
+        if size > 4 or key == 'language':
             result[key] = raw.split(b'\0')[0].decode('cp850')
         else:
             values = [int.from_bytes(raw[i:i+size], 'little',
-                                     signed=key in ('betaalrekening', 'contractweken', 'clubcode')) for i in range(0, len(raw), size)]
+                                     signed=key in ('current_account', 'contract_weeks', 'club_code')) for i in range(0, len(raw), size)]
             result[key] = values if n > 1 else values[0]
-    if name.startswith('manager_') and any(record):
-        result['doelen'] = [DOELEN[x & 15] if (x & 15) < len(DOELEN) else None
-                            for x in result['trainingsdoel']]
-        result['belasting'] = [INTENSITEIT[x] if x < 3 else None for x in result['intensiteit']]
-        schema = [OEFENINGEN[x] if x < 16 else None for x in result['trainingsschema']]
-        result['weekprogramma'] = [schema[i:i+6] for i in range(0, 42, 6)]
+    if name.removeprefix('manager_').isdigit() and any(record):
+        result['targets'] = [TARGETS[x & 15] if (x & 15) < len(TARGETS) else None
+                            for x in result['training_target']]
+        result['workload'] = [INTENSITY[x] if x < 3 else None for x in result['intensity']]
+        schema = [EXERCISES[x] if x < 16 else None for x in result['training_schedule']]
+        result['weekly_schedule'] = [schema[i:i+6] for i in range(0, 42, 6)]
     return result
 
 
 def inspect(data, blocks):
-    report = {'sha256': hashlib.sha256(data).hexdigest(), 'blokken': [], 'gegevens': {}}
+    report = {'sha256': hashlib.sha256(data).hexdigest(), 'blocks': [], 'data': {}}
     for block in blocks:
-        name, width = block['blok'], block['breedte']
-        raw = data[block['start']:block['einde']]
-        row = dict(block, niet_nul=len(raw)-raw.count(0))
+        name, width = block['block'], block['width']
+        raw = data[block['start']:block['end']]
+        row = dict(block, nonzero=len(raw)-raw.count(0))
         if name in DB:
             file, length = DB[name]
             ref = (GAME / (file+'.DAT')).read_bytes()
             if len(ref) != len(raw):
-                raise ValueError(f'Onverwachte grootte van {file}.DAT')
-            row['gelijke_namen'] = sum(raw[i:i+length] == ref[i:i+length]
+                raise ValueError(f'Unexpected size of {file}.DAT')
+            row['matching_names'] = sum(raw[i:i+length] == ref[i:i+length]
                                       for i in range(0, len(raw), width))
-            row['gelijke_records'] = sum(raw[i:i+width] == ref[i:i+width]
+            row['matching_records'] = sum(raw[i:i+width] == ref[i:i+width]
                                         for i in range(0, len(raw), width))
-        if name in FIELDS or name.startswith('manager_') or name in ('managerindex', 'aantal_managers'):
-            report['gegevens'][name] = [decode(name, raw[i:i+width])
+        if name in FIELDS or name.removeprefix('manager_').isdigit() or name in ('manager_index', 'manager_count'):
+            report['data'][name] = [decode(name, raw[i:i+width])
                                         for i in range(0, len(raw), width)]
-        report['blokken'].append(row)
+        report['blocks'].append(row)
     return report
 
 
 def differences(a, b, blocks):
     for block in blocks:
-        name, start, end, width = (block[k] for k in ('blok', 'start', 'einde', 'breedte'))
+        name, start, end, width = (block[k] for k in ('block', 'start', 'end', 'width'))
         if a[start:end] == b[start:end]:
             continue
         for pos in range(start, end):
             if a[pos] == b[pos]:
                 continue
             index, rel = divmod(pos-start, width)
-            label = 'onbekend'
+            label = 'unknown'
             for off, count, size, key in fields(name, width):
                 if off <= rel < off+size*count:
                     label = key if count == 1 else f'{key}[{(rel-off)//size}]'
                     break
-            yield dict(blok=name, record=index, veld=label, relatief=rel,
-                       positie=pos, oud=a[pos], nieuw=b[pos])
+            yield dict(block=name, record=index, field=label, relative=rel,
+                       position=pos, old=a[pos], new=b[pos])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('save', type=Path)
-    parser.add_argument('andere', type=Path, nargs='?')
-    parser.add_argument('--format', choices=['tekst', 'json', 'csv'], default='tekst')
+    parser.add_argument('other', type=Path, nargs='?')
+    parser.add_argument('--format', choices=['text', 'json', 'csv'], default='text')
     args = parser.parse_args()
     try:
         blocks = layout()
         a = read(args.save)
-        if args.andere:
-            rows = list(differences(a, read(args.andere), blocks))
-            report = {'verschillen': rows}
-            keys = 'blok record veld relatief positie oud nieuw'
+        if args.other:
+            rows = list(differences(a, read(args.other), blocks))
+            report = {'differences': rows}
+            keys = 'block record field relative position old new'
         else:
             report = inspect(a, blocks)
-            rows = report['blokken']
-            keys = 'blok start einde breedte aantal adres niet_nul gelijke_namen gelijke_records'
+            rows = report['blocks']
+            keys = 'block start end width count address nonzero matching_names matching_records'
     except (OSError, ValueError) as error:
         parser.error(str(error))
     if args.format == 'json':
@@ -191,17 +191,17 @@ def main():
         writer = csv.DictWriter(sys.stdout, fieldnames=keys.split())
         writer.writeheader()
         writer.writerows(rows)
-    elif args.andere:
-        print(len(rows), 'afwijkende bytes')
+    elif args.other:
+        print(len(rows), 'different bytes')
         for row in rows[:50]:
             print(row)
     else:
-        print(report['gegevens']['kop'][0])
-        print(len(rows), 'blokken,', SIZE, 'bytes')
+        print(report['data']['header'][0])
+        print(len(rows), 'blocks,', SIZE, 'bytes')
         for row in rows:
-            if row['blok'] in DB:
+            if row['block'] in DB:
                 print(row)
-        print('Managers:', report['gegevens']['aantal_managers'][0]['aantal_managers'])
+        print('Managers:', report['data']['manager_count'][0]['manager_count'])
 
 
 if __name__ == '__main__':

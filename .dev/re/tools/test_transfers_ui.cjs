@@ -58,6 +58,6 @@ const assert = require('node:assert/strict');
     assert.equal(data.playerState[data.loans[0].id].loan.remaining,8);
     assert.equal(data.playerState[data.transferHistory[0].playerId].contractWeeks,260);
     assert.deepEqual(errors,[]);
-    console.log("Tegenbod, aankoop, huur, verlenging en opnieuw laden in Chrome geslaagd.");
+    console.log("Counteroffer, purchase, loan, renewal and Chrome reload passed.");
   } finally {await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -1,6 +1,6 @@
 # Incoming transfers and manager contracts in English DOS v1.07
 
-Research after web build 243. These findings describe the original executable. See [the build 243 rules](bediening243.md) for what the browser currently does.
+Research after web build 243. These findings describe the original executable. See [the build 243 rules](build-243.md) for what the browser currently does.
 
 ## How to read the evidence
 

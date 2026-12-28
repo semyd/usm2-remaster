@@ -51,4 +51,4 @@ for (const home of [true,false]) for (const style of ['Short','Long']) {
  }
 }
 assert(Object.values(totals).every(v=>v>0));
-console.log('Ingooien over 128 wedstrijden',totals);
+console.log('Throw-ins across 128 matches',totals);

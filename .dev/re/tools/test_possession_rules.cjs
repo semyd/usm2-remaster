@@ -66,4 +66,4 @@ try {
   }
 } finally {keeper.attrs[0]=value;}
 assert(strong<weak);
-console.log('Tegendoelpunten met lage en hoge keeperswaarde',weak,strong);
+console.log('Goals conceded with low and high goalkeeper ratings',weak,strong);

@@ -102,6 +102,6 @@ const assert = require('node:assert/strict');
     const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('usm2-hd-save')));
     assert(saved.shirtDeal?.weekly>0);assert(!saved.shirtOffer);
     assert.deepEqual(errors,[]);
-    console.log("Bouwen, fax, stille spelerkeuze, wissels, training met en zonder coach, tactiek en sponsoring geslaagd.");
+    console.log("Construction, fax, silent player selection, swaps, training with and without a coach, tactics and sponsorship passed.");
   } finally {await b.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

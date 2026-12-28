@@ -6628,7 +6628,7 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .gi-counts > div:nth-child(3n) {text-align:right}
 .gi-stats footer button:last-child {margin:auto;width:83px}
 
-/* De vier laden delen het tabblad van Players. */
+/* All four drawers share the Players tab strip. */
 .dos-roster.cab-sheet {height:413px;font:12px/15px Arial,sans-serif}
 .cab-sheet .file-title {position:relative;border-bottom:1px solid gold}
 .cab-sheet button:not(.mfc-tab) {border:none;background:none;box-shadow:none}
@@ -6708,7 +6708,7 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .season-review button {width:148px;height:23px;background:#1377ce;border:1px solid gold;box-shadow:inset 1px 1px white,inset -2px -2px #023b89;cursor:pointer}
 .season-review button:hover {outline:1px dotted gold;outline-offset:-3px}
 
-/* Bekers in de wedstrijdkalender */
+/* Cup fixtures */
 .fixture-header .fixture-cups {left:22px;right:auto;background:#1570bf;border-color:gold;zoom:1}
 .fixture-cups .dos-bitmap {zoom:2.5}
 .cup-board {
@@ -6735,7 +6735,7 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .cup-board footer {border-top:1px solid gold}
 .cup-verdict {position:absolute;zoom:3;left:50px;top:92px;width:540px;height:41px;border:1px solid gold;background:#000d;text-align:center;font:12px/18px Arial;color:white}
 
-/* DOS-opnamen 21, 22, 64, 66 en 67. */
+/* DOS captures 21, 22, 64, 66 and 67. */
 #carry-name {position:fixed;z-index:99999;pointer-events:none;background:black;color:gold;padding:2px 6px;font:14px Arial}
 .placing .ground-tip {display:none!important}
 .placing button {position:absolute;bottom:9px;right:9px;background:#000b;color:white;border:2px solid gold;font-size:30px}
@@ -6887,7 +6887,7 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .match-details-team-link .ready-label {max-width:100%}
 .ready-label.dark-ink {filter:brightness(0)}
 
-/* Kleedkamer, spelerskaart en telefoon op DOS-coördinaten */
+/* Changing room, player card and phone in DOS coordinates */
 .bench-staff,.player-detail-classic.dos-view,.bet-classic.dos-bet {
   zoom:3;position:absolute;left:39px;top:49px;width:562px;height:412px;
   color:white;background:#000a;border:1px solid gold;box-shadow:6px 6px black;
@@ -7009,7 +7009,7 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .bet-classic.dos-bet.phone-offer {top:189px;height:113px}
 .dos-bet.phone-offer>div:first-child {height:49px;line-height:15px;padding-top:2px}
 
-/* Liveverslag op het 1920 × 1440 speelvlak. */
+/* Live commentary on the 1920 × 1440 pitch. */
 .live-classic.live-report-panel {left:72px;top:90px;width:1776px;height:1230px}
 .live-report-panel .live-reports-classic {display:grid;grid-template-columns:1.04fr 1fr;grid-template-rows:auto auto 1fr;gap:12px 24px}
 .live-reports-score {grid-column:1/-1}

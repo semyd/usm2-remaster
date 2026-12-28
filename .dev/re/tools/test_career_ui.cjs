@@ -78,6 +78,6 @@ const assert = require('node:assert/strict');
     await tool(9);await shot('next-season');
     await tool(21);assert.equal(await p.evaluate(()=>document.body.dataset.screen),'matchscr');
     assert.deepEqual(errors,[]);
-    console.log('Promotie, seizoensoverzicht, archief, opslaan, laden en volgende wedstrijd geslaagd.',meta);
+    console.log('Promotion, season summary, archive, save, load and next match passed.',meta);
   } finally {await b.close();}
 })().catch(err=>{console.error(err);process.exitCode=1;});

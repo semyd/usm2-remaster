@@ -677,8 +677,8 @@
     return slots.map((s, i) => ({ role: roles[i] || "F", x: Math.round(s.fx * 100), y: Math.round(s.fy * 100) }));
   }
 
-  // Bordcoördinaten zijn vanuit het eigen doel getekend. Maak per spelsituatie
-  // één reeks, onafhankelijk van de beeldfrequentie en van de opgeslagen borden.
+  // Board coordinates start at the team's own goal. Generate one sequence
+  // per situation independently of frame rate and saved boards.
   function boardPlan(tactics, zone, away=false, restart=true) {
     if (!tactics?.boards) return null;
     const prefix=tactics.formation+"/";
@@ -702,8 +702,8 @@
     return shape || frames.length ? {shape,frames} : null;
   }
 
-  // Benadering voor de simulatie. Vooruit lopende spelers komen vaker aan
-  // schot, maar laten ruimte achter. Een passopdracht weegt mee bij assists.
+  // Forward runs create more shots but leave space behind.
+  // Pass instructions influence the choice of assist provider.
   function boardInfluence(game,homeId,awayId,homeRows,awayRows) {
     const normal={attack:0,defense:0,weights:null};
     if (!game?.tactics || (game.teamId!==homeId && game.teamId!==awayId)) return normal;
@@ -925,7 +925,7 @@
     return `${last.first || "?"} ${last.surname || ""}`.trim();
   }
 
-  // DOS FUN_00023f14, inclusief de spelers die gewisseld zijn.
+  // DOS FUN_00023f14 includes substituted players.
   function scaleMatchRatings(home,away,homeGoals,awayGoals) {
     if (homeGoals===awayGoals) return;
     const [winners,losers]=homeGoals>awayGoals?[home,away]:[away,home];
@@ -1249,8 +1249,8 @@
   // possession frames). This is a compact event-driven port of that flow;
   // it shares the team-strength inputs, referee table, post-match rating
   // scaling (FUN_00023f14) and persistence format with simulateMatch.
-  // Veldbezetting op basis van de formatie. De motor rekent in vaste stappen,
-  // onafhankelijk van het aantal getekende beelden of de snelheid van de klok.
+  // Derive pitch positions from the formation. Fixed simulation steps
+  // keep movement independent of frame rate and clock speed.
   function passingShape(roles,rows,formation,orders,home) {
     const slots=formationPositions(formation);
     return roles.map(({player,state},i)=>{
@@ -1267,7 +1267,7 @@
   function playPass(side,opposition,carrier,direct,pressure,random,dir) {
     const from=side.find(p=>p.row.id===carrier) || side.find(p=>p.row.role==="MID") || side[0];
     if (!from || !opposition.length || side.length<2) return null;
-    // Kies een ontvanger met ruimte. Een lange bal legt meer gewicht op terreinwinst.
+    // Prefer an open receiver. Long passes give extra weight to territory gained.
     let receiver,blocker,best=-1,challenge=0;
     for (const to of side) {
       if (to===from || to.row.role==="GK") continue;
@@ -1293,7 +1293,7 @@
     if (!receiver) return null;
     const roll=random();
     const cut=blocker && roll<clamp(challenge,0.12,0.50);
-    // Een deel van de mislukte passes gaat over de zijlijn, vooral bij breed spel.
+    // Some misplaced passes cross the touchline, especially during wide play.
     const width=Math.abs(receiver.v-0.5)*2;
     const outRisk=0.012+width*0.055+Math.abs(from.v-receiver.v)*0.024+(direct?0.008:0);
     if (cut && roll<outRisk) {
@@ -1329,7 +1329,7 @@
     return createLiveMatch(homeId,awayId,rng,game).advance(90);
   }
 
-  // Eén generator en één wedstrijdlog per aftrap. Alleen nieuwe minuten verbruiken toeval.
+  // Each kick-off gets one random stream and event log. Only new minutes consume draws.
   function createLiveMatch(homeId,awayId,rng,game,assignedReferee,cupFixture) {
     const tie=cupFixture?.pairs.find(pair=>pair.home===homeId && pair.away===awayId);
     const decisive=tie && ["knockout","replay","second"].includes(cupFixture.mode);
@@ -1386,7 +1386,7 @@
     const awayStats = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
     const events = [];
     const possessionFrames = [],passes=[];
-    // Bewaar alleen de totalen in bekeruitslagen en saves.
+    // Store only totals in cup results and saved games.
     Object.defineProperty(result,"passes",{value:passes});
     const passingRng=mulberry32(rng.getState?.() ?? Math.floor(rng()*0xffffffff));
     let homeBall=true,carrier=null;
@@ -1714,7 +1714,7 @@
         rating: clamp(Math.round(r.rating), 1, elapsed===endMinute?99:100),
         condition: clamp(Math.round(r.condition-drain*r.minutes/90), 10, 100)
       }));
-      // De volgorde binnen een minuut blijft intact, ook bij strafschoppen en kaarten.
+      // Preserve event order within each minute, including penalties and cards.
       Object.assign(result,{
         homeId,
         awayId,
@@ -1775,7 +1775,7 @@
     return [selected.id, ...others.map((t) => t.id)];
   }
 
-  // De divisie-indeling hoort bij de carrière. De brondatabase blijft intact.
+  // Keep division changes in the career and preserve the source database.
   function initialDivisions() {
     return [0,1,2,3,4].map(d=>DATA.teams.filter(t=>t.id<=113 && Number(t.division)===d).map(t=>t.id));
   }
@@ -1797,7 +1797,7 @@
     return new Date(saturday + days[index]*DAY).toISOString();
   }
 
-  // Bekerkalender. Iedere index verwijst naar een vrije woensdag.
+  // Each cup calendar index refers to a free Wednesday.
   const LEAGUE_MIDWEEKS = [3,11,19,27,35];
   const CUP_WEEKS = Array.from({length:40},(_,i)=>i).filter(i=>!LEAGUE_MIDWEEKS.includes(i));
   const CUP_SLOTS = {
@@ -1822,7 +1822,7 @@
 
   function drawCup(game,cup,entrants) {
     const pool=shuffleCup(entrants,createOriginalRng(cupSeed(game,cup)));
-    // FA Cup 70 -> 40 -> 20, League Cup 72 -> 44. Daarna stromen de hogere divisies in.
+    // FA Cup 70 -> 40 -> 20, League Cup 72 -> 44. Higher divisions enter later.
     const byes = cup.slot===0 ? ({fa:10,lc:16}[cup.key]||0) : 0;
     cup.through=pool.splice(0,byes);
     const pairs=[];
@@ -1956,7 +1956,7 @@
     return score;
   }
 
-  // Alleen kijken naar gespeelde wedstrijden. De scout verbruikt geen toevalsgetallen.
+  // Observe completed matches only. Scouting consumes no random draws.
   function observePlayers(game,match,fixture,score=match) {
     if (!game.scouting) return;
     for (const id of game.staff.scouts) {
@@ -2113,7 +2113,7 @@
   }
 
   function initDivisions(game) {
-    // Oudere carrières herhaalden het startjaar bij elke seizoenswissel.
+    // Older careers reused the starting year every season.
     if (!game.divisions && game.season>1 && game.fixtures[0]?.date?.startsWith("1996-")) {
       const dates = new Map();
       game.fixtures.forEach((f,i)=>{
@@ -2139,7 +2139,7 @@
     syncDivisions(game);
   }
 
-  // Twee halve finales met een uit- en thuiswedstrijd, daarna één finale.
+  // Two home-and-away semi-finals followed by a single final.
   function promotionPlayoff(game,ids,division) {
     const rng = createOriginalRng(hashSeed(300+division,game.seed));
     const ties = [];
@@ -2237,8 +2237,8 @@
     }));
   }
 
-  // De codes in een gebouw zijn verticale stroken. Hun basislijnen volgen
-  // de rijen van de originele stadionkaarten, niet de volgorde in het bestand.
+  // Building codes represent vertical strips. Align their baselines
+  // with the rows of the original stadium maps regardless of file order.
   function facilityShape(typeId,rotation,row=0) {
     const base=GROUND_FACILITY_SHAPES[typeId];
     if (!base) return null;
@@ -2576,12 +2576,12 @@
     return `b${max + 1}`;
   }
 
-  // Voorlopige bouwduur in competitierondes. Wegen zijn meteen bruikbaar.
+  // Estimated construction time in league rounds. Roads open immediately.
   function facilityWeeks(def) {
     return def.id === "road" ? 0 : Math.max(1, def.cells - 1);
   }
 
-  // De kaart bewaart de gebouwstroken. Reserveer ook het vlak ertussen.
+  // Reserve the space between the building strips stored on the map.
   function facilityFootprint(def,row,col) {
     if (def.id==="road") return [];
     const result=[],last=def.cells-1;
@@ -2720,7 +2720,7 @@
     return completed;
   }
 
-  // Inkoop en richtprijs in pence, uit de DOS-kassa.
+  // Purchase and suggested retail prices in pence from the DOS till.
   const PRODUCTS = {
     Programmes:[134,200], Badges:[67,100], Pens:[100,150], Hats:[300,500], Scarves:[480,800],
     Gloves:[360,600], Balls:[960,1500], "Sports Bags":[1320,2000], Shorts:[960,1500],
@@ -3119,7 +3119,7 @@
     return game.friendlies?.find(f=>!f.score) || nextCup(game)?.next || game.fixtures[game.currentRound];
   }
 
-  // Voorlopige kalenderregel: benut alleen de ruimte vóór het eerstvolgende officiële duel.
+  // Limit friendlies to the gap before the next competitive match.
   function friendlyDate(game, opponentId) {
     if (!teamById(opponentId) || opponentId===game.teamId) return null;
     const official=nextCup(game)?.next || game.fixtures[game.currentRound];
@@ -3168,7 +3168,7 @@
       recordTransaction(game,"gateReceipts",gateReceipts);
       game.finances.seasonProfit=ledgerTotals(game.finances.ledger.season).profitLoss;
     }
-    // Geen officiële optredens, schorsingen of competitiedoelpunten voor een oefenduel.
+    // Friendlies do not count towards appearances, bans or league goals.
     for (const row of m.ratings?.[isHome?"home":"away"]||[]) {
       const st=ensurePlayerState(game,row.id);
       if (Number.isFinite(row.condition)) st.condition=clamp(row.condition+5,10,100);
@@ -3737,7 +3737,7 @@
       for (const a of offers) if (signBoards(game,a.id)) break;
     }
     for (const d of boardDeals(game)) {
-      // Oudere saves hebben het volledige bedrag al ontvangen.
+      // Older saves already received the full payment.
       if (game.boardWeeks?.[d.id]==null) continue;
       ledger.advertising+=d.weekly;
       if (--game.boardWeeks[d.id]===0) {
@@ -3767,8 +3767,8 @@
     return getSquad(game.teamId,0,game).reduce((sum,p)=>sum+weeklyPay(game,p),0);
   }
 
-  // Voorlopige rekenregel per deelnemer. Strafschoppen beslissen een gelijk duel,
-  // plaatsing over twee wedstrijden is op zichzelf geen winst in de return.
+  // Estimated bonus per participant. Penalties decide a drawn match.
+  // Advancing on aggregate alone does not count as winning the second leg.
   function bonusAmount(game,ids,percent) {
     if (![10,30,50].includes(percent)) return 0;
     const played=new Set(ids);
@@ -3858,7 +3858,7 @@
     recordTransaction(game,"playerBonusFines",bonus);
   }
 
-  // DOS 0xf1d8c, telkens teller en noemer voor winst, gelijkspel en verlies.
+  // DOS 0xf1d8c stores numerator and denominator pairs for win, draw and loss.
   const PHONE_ODDS = [
     [4,1,3,1,1,6],[7,2,5,2,1,5],[3,1,2,1,1,4],[5,2,1,1,1,3],
     [2,1,1,2,1,2],[11,10,1,3,10,11],[1,1,1,5,1,1],[10,11,1,3,11,10],
@@ -3927,7 +3927,7 @@
       (game.bets ||= []).push({...fx,home:fx.homeName,away:fx.awayName,type,stake,odds:q.odds[index],status:"pending"});
     } else {
       if (stake>game.finances.balance) return {error:kind==="rig"?"You cannot afford to pay this.":"You cannot afford to bung this much"};
-      // Benadering van de acceptatiegrens, stabiel bij opnieuw laden.
+      // Estimated acceptance threshold, stable across reloads.
       const factor=1+bettingStrength(game,q.club)+(hashSeed(q.club,game.seed ^ game.season)>>>0)%4;
       if (stake<unit*factor) return {error:kind==="rig"?"They want more.":"They refuse to cooperate"};
       if (kind==="rig") game.rigged={...fx,club:q.club,stake};
@@ -4270,7 +4270,7 @@
         }
       }
     }
-    // Een extra bekerduel telt mee voor de betrokken spelers, zonder een extra herstelweek.
+    // Cup appearances count without granting an extra recovery week.
     if(cupMatch) return;
     for (const key of Object.keys(game.playerState)) {
       const st = game.playerState[key];
