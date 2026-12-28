@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [245](build-245.md) | Graphics modes | Switch during team selection and compare saves after a match |
 | [244](build-244.md) | Negotiating sales | Repeat bids, withdrawal, fees and contract duration |
 | [243 research](market243.md) | DOS transfer and career logic | Squad counts, buyer limits, tribunal and job offers |
 | [243](build-243.md) | Incoming bids | Competing offers, acceptance and sale accounting |

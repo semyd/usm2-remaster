@@ -1,13 +1,15 @@
 # USM2 HD Remaster
 
-**Build 244 · 1996/97 season · English interface**
+**Build 245 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
+
+Choose **Original** for the classic presentation or **HD Remaster** for new scenery, toolbar icons and restyled menus. Select **Menu** to switch in the middle of a career. Both modes use the same match engine and save slot. Some panels and animations still use classic graphics. [Graphics and compatibility notes](.dev/re/analysis/build-245.md)
 
 [Feature status](#feature-status) · [Screenshots](#screenshots) · [Setup](#local-setup) · [Controls](#controls-and-saves) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
 
 > [!IMPORTANT]
-> **This is a source release.** You need the separately prepared `assets/` directory for build 244 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
+> **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
 
@@ -47,7 +49,11 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-These screenshots come from build 244 running in Chrome with the local asset pack. Open any image for the full-size capture.
+The launcher and HD views come from build 245. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+
+| HD manager’s office | HD team selection |
+| :---: | :---: |
+| [![Manager’s office with HD artwork](docs/screenshots/hd-office.jpg)](docs/screenshots/hd-office.jpg) | [![HD squad and team selection controls](docs/screenshots/hd-team.jpg)](docs/screenshots/hd-team.jpg) |
 
 | Manager’s office | Live match at Moss Lane |
 | :---: | :---: |
@@ -58,9 +64,9 @@ These screenshots come from build 244 running in Chrome with the local asset pac
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 244 main menu</summary>
+<summary>View the build 245 main menu</summary>
 
-![Main menu with Start Game, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
+![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
 </details>
 
@@ -76,6 +82,8 @@ cd usm2-remaster
 ```
 
 ### 2. Add the game assets
+
+For the optional HD artwork, put your copy of the demo in `assets/openusm/OpenUSM Demo.html` and run `node .dev/re/tools/prepare_hd.cjs` from the repository root. The live server already has the prepared artwork. [Asset preparation and fallback](.dev/re/analysis/build-245.md#prepare-the-optional-artwork)
 
 Place the complete `assets/` directory alongside `index.html`. If you already have a working copy of web build 244, use its asset directory. Check these example paths to confirm the layout.
 
@@ -103,7 +111,7 @@ Run this command from the directory containing `index.html`.
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Start Game → Start New Game**. Press **Ctrl+C** in the terminal to stop the server.
+Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or **HD Remaster**, then **Start New Game**. Press **Ctrl+C** in the terminal to stop the server.
 
 ## Controls and saves
 
@@ -111,7 +119,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Start Game �
 - **Team Selection** — Right-click a player to pick up their name. Click another player to swap positions. Press **Esc** to cancel.
 - **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. **Reject Offer** may prompt a higher bid. **Reject Transfer** ends talks with that club. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/build-244.md).
 - **Stadium** — Click the pitch to enter the changing room. Click a construction site to check the time remaining.
-- **Resume a career** — Choose **Start Game → Load Old Game** in the same browser profile at the same address.
+- **Resume a career** — Choose either graphics mode, then **Load Old Game** in the same browser profile at the same address.
 
 > [!WARNING]
 > The game stores one career in browser local storage under `usm2-hd-save`. Saving again overwrites that slot. Clearing site data deletes the save. The browser keeps separate saves for `localhost` and `127.0.0.1`, and for different port numbers.

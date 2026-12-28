@@ -4,9 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>USM2 HD Remaster · Build 244</title>
+<title>USM2 HD Remaster · Build 245</title>
 <link rel="stylesheet" href="app.css?v=usm2-244">
-<link rel="stylesheet" href="menu.css?v=213">
+<link rel="stylesheet" href="hd.css?v=245">
+<link rel="stylesheet" href="menu.css?v=245">
 </head>
 <body data-screen="title">
 <dialog id="hub" aria-label="USM2 main menu" lang="en">
@@ -16,13 +17,17 @@
         <svg viewBox="0 0 42 48" width="38" height="44" aria-hidden="true"><path fill="#ffda46" d="M1 1h40v25Q40 38 21 47 2 38 1 26Z"/><path fill="#07182a" d="M4 4h34v22Q36 36 21 43 6 36 4 26Z"/><path fill="#ffda46" d="M9 10h6v17l6 4 6-4V10h6v19L21 37 9 29ZM18 10h6v15h-6Z"/></svg>
         <span>USM2</span><small>HD REMASTER</small>
       </div>
-      <button id="hubBuild" type="button" data-library="changes">BUILD 244 <span>↗</span></button>
+      <button id="hubBuild" type="button" data-library="changes">BUILD 245 <span>↗</span></button>
     </div>
     <div id="hubHome">
       <div class="hub-hero">
         <div class="hub-season">1996 / 97 SEASON</div>
         <h1>Ultimate<br>Soccer<br>Manager <em>2</em></h1>
-        <button id="hubStart" type="button"><span>Start Game</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        <div class="hub-modes" role="group" aria-label="Choose graphics">
+          <button class="launch" id="hubStart" type="button"><span>Start Game</span><strong>Original</strong><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+          <button class="launch" id="hubStartHD" type="button"><span>Start Game</span><strong>HD Remaster</strong><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+        </div>
+        <p class="hub-hint">Same game and saves. Switch graphics anytime via Menu.</p>
       </div>
       <nav class="hub-nav" aria-label="Media and updates">
         <button data-library="video"><svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="3"/><path d="m13 11 8 5-8 5z"/></svg><span>Videos<small>5 videos</small></span></button>
@@ -48,6 +53,7 @@
         </div>
       </div>
       <div id="hubChanges" hidden>
+        <article><b>Build 245 · 28 December 2026</b><h3>Choose your graphics</h3><p>Play with Original graphics or choose HD Remaster for new room artwork and a redesigned toolbar. Switch from Menu without leaving your career.</p></article>
         <article><b>Build 244 · 28 December 2026</b><h3>Negotiating a sale</h3><p>Reject Offer to see if the buyer will raise the price. They may walk away. Reject Transfer ends talks with that club immediately. Players listed for longer attract lower opening bids.</p></article>
         <article><b>Build 243 · 28 December 2026</b><h3>Incoming transfer offers</h3><p>Open the fax machine to compare bids for listed players. View the player, make a counteroffer or reject a bid. Only Accept Offer completes a sale. Check the deadline before playing your next league match.</p></article>
         <article><b>Build 242 · 28 December 2026</b><h3>Ground construction</h3><p>Click a building site to check the time remaining. Shops and car parks start earning money when construction finishes. Roads open immediately.</p></article>
@@ -89,7 +95,7 @@
 <div id="chrome">
   <div class="chrome-left">
     <span class="dot"></span>
-    <span id="chromeTitle">USM2 HD shell</span>
+    <span id="chromeTitle">USM2</span>
   </div>
   <div class="chrome-right">
     <button id="btnHub" type="button">Menu</button>
@@ -116,7 +122,7 @@
 <script src="assets/anm_data.js?v=usm2-213"></script>
 <script src="assets/formations_data.js?v=usm2-213"></script>
 <script src="assets/match_sprites_data.js?v=usm2-213"></script>
-<script src="menu.js?v=214"></script>
-<script src="app.js?v=usm2-244"></script>
+<script src="menu.js?v=245"></script>
+<script src="app.js?v=usm2-245"></script>
 </body>
 </html>

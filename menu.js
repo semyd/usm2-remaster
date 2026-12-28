@@ -105,14 +105,25 @@
   document.getElementById("btnHub").onclick = ()=>{
     hub.showModal();
     hub.dispatchEvent(new Event("menuopen"));
-    start.focus({preventScroll:true});
+    (document.documentElement.dataset.mode === "hd" ? get("StartHD") : start).focus({preventScroll:true});
   };
-  start.onclick = ()=>{
+  function launch(mode) {
+    document.documentElement.dataset.mode = mode;
+    if (mode === "hd" && !get("Pack")) {
+      const pack = document.createElement("link");
+      pack.id = "hubPack";
+      pack.rel = "stylesheet";
+      pack.onload = () => document.documentElement.classList.add("open-art");
+      pack.href = "assets/hd/openusm/pack.css?v=245";
+      document.head.append(pack);
+    }
     reset();
     hub.close();
-    start.querySelector("span").textContent = "Resume Game";
+    for (const label of home.querySelectorAll(".launch span")) label.textContent = "Resume Game";
     hub.dispatchEvent(new Event("menustart"));
-  };
+  }
+  start.onclick = () => launch("original");
+  get("StartHD").onclick = () => launch("hd");
   window.addEventListener("pagehide",()=>{audio.pause();video.pause();});
   hub.showModal();
   start.focus({preventScroll:true});

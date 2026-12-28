@@ -9765,7 +9765,7 @@
     bg.src = SCREENS[name==="staff" && state.staffFromBench ? "benchscr" : name].src;
     bg.alt = SCREENS[name].name;
     if (name === "matchscr" && state.liveMatch) applyMatchBackground();
-    chromeTitle.textContent = "USM2 HD shell · " + SCREENS[name].name;
+    chromeTitle.textContent = "USM2 · " + SCREENS[name].name;
     renderOverlay();
     renderToolbar();
     document.body.dataset.screen = name;

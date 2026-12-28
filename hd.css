@@ -1,0 +1,104 @@
+/* Only presentation changes here. Keep the 1920 × 1440 coordinate system,
+   the original image source for canvas reads and every existing control. */
+html[data-mode=hd] {
+  --wine:linear-gradient(#932841,#530e23);
+  --ocean:linear-gradient(#21577e,#0a2b4d);
+  --brass:#e4be6d;
+  --ivory:#fff7db;
+  --glass:linear-gradient(120deg,#0b253af7,#04101de8);
+}
+html[data-mode=hd] #chrome {background:#380d1e;border-bottom-color:var(--brass)}
+html[data-mode=hd] #chrome button {background:#661a2c;border-color:#97634a;color:var(--ivory)}
+html[data-mode=hd] #chrome button:hover {background:#973649}
+html[data-mode=hd] #viewport {background:radial-gradient(ellipse,#163a57,#030911)}
+html[data-mode=hd] #screenBg {image-rendering:auto}
+html[data-mode=hd] #screenBg[src$="/start.png"] {content:url(assets/hd/start_hd.png)}
+html[data-mode=hd] #screenBg[src$="/manascr.png"] {content:url(assets/hd/manascr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/benchscr.png"] {content:url(assets/hd/benchscr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/chairscr.png"] {content:url(assets/hd/chairscr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/bankscr.png"] {content:url(assets/hd/bankscr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/title.png"] {content:url(assets/hd/title_hd.png)}
+html[data-mode=hd] #screenBg[src$="/mainscr.png"] {content:url(assets/hd/mainscr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/news.png"] {content:url(assets/hd/news_hd.png)}
+html[data-mode=hd] #screenBg[src$="/tv.png"] {content:url(assets/hd/tv_hd.png)}
+html[data-mode=hd] #screenBg[src$="/matchscr.png"] {content:url(assets/hd/matchscr_hd.png)}
+html[data-mode=hd] #screenBg[src$="/matchice.png"] {content:url(assets/hd/matchice_hd.png)}
+html[data-mode=hd] #screenBg[src$="/matchmud.png"] {content:url(assets/hd/matchmud_hd.png)}
+html[data-mode=hd] #screenBg[src$="/matchwet.png"] {content:url(assets/hd/matchwet_hd.png)}
+/* The demo rooms start below the ribbon. */
+html[data-mode=hd].open-art #screenBg:is([src$="/manascr.png"],[src$="/benchscr.png"],[src$="/chairscr.png"],[src$="/bankscr.png"]) {top:129px;height:1311px}
+html[data-mode=hd].open-art .office-room :is(.anm-sprite,.office-photo,.office-static) {display:none}
+html[data-mode=hd] .office-room .office-spot:is(:hover,:focus-visible,.active) {
+  background:#ffd88a1c;box-shadow:inset 0 0 0 3px var(--brass),0 0 28px #ffcf6755;border-radius:9px
+}
+html[data-mode=hd] .office-spot:is(:hover,:focus-visible) .office-label {
+  opacity:1;display:block;position:absolute;inset:auto auto 5px 50%;transform:translateX(-50%);
+  background:#061c34eb;color:var(--ivory);font:bold 26px/1.3 Arial,sans-serif;
+  white-space:nowrap;padding:5px 14px;border:2px solid var(--brass);pointer-events:none
+}
+html[data-mode=hd].open-art #toolbar::before {
+  content:"";position:absolute;inset:0 0 auto;height:132px;background:var(--wine);
+  border-bottom:5px ridge var(--brass);box-shadow:0 7px 22px #0007
+}
+html[data-mode=hd] .dos-status {background:#400e20;border:0;color:var(--ivory);padding:0 10px}
+html[data-mode=hd] #toolbar :is(.dos-tip,.office-help) {background:#400e20;color:var(--brass)}
+html[data-mode=hd].open-art #toolbar .hotspot::before {
+  content:"";position:absolute;inset:1px 3px 6px;background-color:#112a42;background-size:cover;background-position:center;
+  border:3px ridge var(--brass);border-radius:8px;box-shadow:0 3px 5px #160613
+}
+html[data-mode=hd].open-art #toolbar .hotspot:is(:hover,:focus-visible)::before {filter:brightness(1.3);transform:translateY(-3px)}
+html[data-mode=hd] :is(.dos-panel,.dos-team-table,.transfer-classic,.tactics-classic,.dos-scouts,.bench-staff,.dos-view) {
+  background:var(--glass);border-color:var(--brass);box-shadow:inset 0 0 0 1px var(--brass),0 5px 15px #0008
+}
+html[data-mode=hd] :is(.dos-heading,.table-title,.team-actions,.transfer-classic-head,.dos-scouts header,.bench-staff header,.dos-view header) {
+  background:var(--wine);color:var(--ivory);border-color:var(--brass)
+}
+html[data-mode=hd] :is(.table-labels,.transfer-classic-header,.transfer-classic-footer,.dos-load-buttons,.dos-team-buttons,.dos-start-bar) {
+  background:var(--ocean);border-color:var(--brass)
+}
+html[data-mode=hd] :is(.dos-menu button,.dos-load-buttons button,.team-actions button,.team-sort,.team-print,.transfer-classic-footer .tcf-btn,.dos-view footer button,.bench-staff footer button) {
+  background:var(--ocean);color:var(--ivory);border:0;border-radius:3px;
+  box-shadow:inset 0 0 0 1px var(--brass),0 2px 3px #0006
+}
+html[data-mode=hd] .dos-menu {left:198px;top:169px;width:244px;height:auto;padding:17px;border-radius:5px}
+html[data-mode=hd] .dos-menu button {width:100%;height:34px;margin:0;font:bold 15px Georgia,serif}
+html[data-mode=hd] .dos-menu button:first-child {margin-bottom:10px;background:var(--wine)}
+html[data-mode=hd] :is(.dos-menu,.dos-status,.dos-tip,.dos-team-table,.transfer-classic,.dos-load-buttons,.dos-heading) .dos-bitmap {
+  background:none!important;color:inherit;width:auto!important;height:auto!important;vertical-align:middle;
+  font-family:Arial,sans-serif;line-height:1.04;text-shadow:0 1px 1px #0006
+}
+html[data-mode=hd] :is(.dos-heading,.table-title,.dos-menu,.dos-club) .dos-bitmap {font-family:Georgia,serif;font-weight:bold;color:var(--ivory);filter:none}
+html[data-mode=hd] .team-line button {font:10px/11px Arial,sans-serif}
+html[data-mode=hd] .team-line:nth-child(even):not(:hover,[aria-selected=true]) {background:#ffffff0b}
+html[data-mode=hd] .team-line:is(:hover,[aria-selected=true]) {background:#986125}
+html[data-mode=hd] #toolbar:has(.hotspot:is(:hover,:focus-visible)) .dos-date {visibility:hidden}
+html[data-mode=hd] #toolbar .hotspot[aria-disabled=true] {filter:brightness(.5)}
+html[data-mode=hd] .transfer-classic .dos-bitmap {font-size:10px}
+html[data-mode=hd] .transfer-classic-header .dos-bitmap {font-weight:bold}
+html[data-mode=hd] .transfer-classic-head .dos-bitmap {font-size:12px}
+html[data-mode=hd] .transfer-classic .transfer-classic-footer .dos-bitmap {font-size:12px}
+html[data-mode=hd] .transfer-classic .transfer-classic-header > .tcc-value {padding-right:60px}
+html[data-mode=hd] .room-chair .chair-quote .dos-bitmap,
+html[data-mode=hd] .room-bank :is(.bank-finance-board,.bank-status-line) .dos-bitmap,
+html[data-mode=hd] .u-btn .ready-label .dos-bitmap {
+  font:11px/1.05 Arial,sans-serif;background:none!important;
+  width:auto!important;height:auto!important;color:var(--ivory)
+}
+html[data-mode=hd] .u-btn:has(.ready-label) {background:var(--ocean);border-color:var(--brass)}
+html[data-mode=hd] .u-btn:is([data-action=preKickOff],[data-action=instantSim]) {background:var(--wine)}
+
+/* Align the existing buttons with the corresponding objects in the HD rooms. */
+html[data-mode=hd].open-art .manager-office .ob-notice {height:465px!important}
+html[data-mode=hd].open-art .manager-office .ob-drawer {transform:translateY(85px) scaleY(1.12)}
+html[data-mode=hd].open-art .manager-office .ob-tv {transform:translateY(70px)}
+html[data-mode=hd].open-art .manager-office .ob-plant {transform:translateY(55px)}
+html[data-mode=hd].open-art .manager-office .ob-phone {transform:translate(-66px,45px)}
+html[data-mode=hd].open-art .manager-office .ob-desk {transform:translate(-130px,35px)}
+html[data-mode=hd].open-art .manager-office .ob-desk .office-label {display:block;opacity:1}
+html[data-mode=hd].open-art .room-chair .ob-trophies {left:1450px!important;width:470px!important;top:147px!important}
+html[data-mode=hd].open-art .room-chair .ob-shirt {top:148px!important;height:345px!important}
+html[data-mode=hd].open-art .room-chair .ob-shirt-small {top:405px!important;width:165px!important;height:160px!important}
+html[data-mode=hd].open-art .room-chair .ob-chairman {transform:translate(-75px,-48px)}
+html[data-mode=hd].open-art .room-bench .ob-teamlist {transform:translate(-55px,-12px)}
+html[data-mode=hd].open-art .room-bench .ob-door {left:1350px!important;width:570px!important}
+html[data-mode=hd].open-art .room-bench .ob-kitbag {transform:translateY(30px)}
