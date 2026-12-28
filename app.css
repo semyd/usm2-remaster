@@ -7040,9 +7040,8 @@ button.ms-side-head.ms-team-link:hover { filter: brightness(1.25); text-decorati
 .sale-fax {margin-top:8px;text-align:center;color:white;line-height:19px}
 .sale-player,.sale-amount {background:#ae0903;color:gold;border:1px solid gold;line-height:25px;margin:5px 0}
 .sale-rival {height:21px;color:#ffdd62}
-.sale-price,.sale-actions {display:flex;align-items:center;justify-content:center;gap:6px;height:34px}
-.sale-price strong {width:105px;color:gold}
-.sale-fax button {width:120px}
-.sale-price button[data-choice="less"],.sale-price button[data-choice="more"] {width:31px}
-.sale-fax button[data-choice="reject"] {background:#ad0903;box-shadow:inset 1px 1px #fff594,inset -2px -2px #630000}
-.sale-fax button[data-choice="view"],.sale-price button {background:#1476bf;box-shadow:inset 1px 1px white,inset -2px -2px #002952}
+.sale-actions {display:grid;grid-template-columns:repeat(2,155px);justify-content:center;gap:6px;margin:6px 0}
+.sale-fax button {width:100%;height:25px}
+.sale-fax button[data-choice="end"] {background:#ad0903;box-shadow:inset 1px 1px #fff594,inset -2px -2px #630000}
+.sale-fax button[data-choice="view"],.sale-fax button[data-choice="reject"] {background:#1476bf;box-shadow:inset 1px 1px white,inset -2px -2px #002952}
+.sale-hint {line-height:16px}

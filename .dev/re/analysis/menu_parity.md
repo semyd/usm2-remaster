@@ -1,4 +1,6 @@
-# USM2 gameplay and interface notes · Build 243
+# USM2 gameplay and interface notes · Build 244
+
+[Negotiating a sale](bediening244.md) explains the two rejection buttons, improved bids and saved offers.
 
 [DOS transfer and career research](market243.md) explains bidding, repeat offers, squad limits and the manager contract flow.
 

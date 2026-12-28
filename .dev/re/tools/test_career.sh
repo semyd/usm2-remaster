@@ -4,7 +4,7 @@ set -eu
 cd /volume1/docker/usm2
 case "${1:-live}" in
   live) build=. ;;
-  stage) build=.dev/re/build/ronde243 ;;
+  stage) build=.dev/re/build/ronde244 ;;
   *) echo "Gebruik: sh .dev/re/tools/test_career.sh [live|stage]" >&2; exit 2 ;;
 esac
 node --check "$build/engine.js"

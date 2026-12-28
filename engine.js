@@ -3547,16 +3547,43 @@
     return improved;
   }
 
-  // Weekly transfer activity: unhappy players ask to leave; AI clubs bid for
-  // transfer-listed players and complete a sale at an evaluated fee.
+  // English DOS v1.07, AI sale dialogue at 0x2c4c0. Keep the unrounded
+  // amount for the next attempt, but display and settle three significant digits.
+  const BUYER_LIMITS=[46664,80000,93332,266664,333332,400000,466664,533332,666664,
+    733332,933332,1266664,1333332,1600000,1666664,2000000,4000000,5333332,6666664,8000000,10000000];
+  const RETRY_LIMITS=[90,70,50,20];
+
+  function buyerLimit(game,buyer) {
+    let limit=BUYER_LIMITS[buyer.ratingA];
+    for (let season=1;season<game.season;season++) limit=truncDiv(limit,100)*108;
+    return limit;
+  }
+
+  function openingBid(value,ticks,rng) {
+    const base=truncDiv(value,100)*(90+rng.int(8))+truncDiv(value,1000)*rng.int(3);
+    return truncDiv(base,100)*(100-truncDiv(clamp(ticks,0,200),10));
+  }
+
+  function revisedBid(bid,value,limit,rng) {
+    const attempt=bid.attempts || 0;
+    if (bid.final || attempt>=RETRY_LIMITS.length) return 0;
+    const raw=truncDiv(bid.rawFee ?? bid.fee,100)*(102+rng.int(10));
+    if (raw>value && rng.int(4)!==0) return 0;
+    if (rng.int(100)>RETRY_LIMITS[attempt] || raw>limit || roundSignificant(raw,3)<=bid.fee) return 0;
+    return raw;
+  }
+
   function processTransferMarket(game, rng) {
     const squad = getSquad(game.teamId, 0, game);
     for (const p of squad) {
       const st = ensurePlayerState(game, p.id);
-      if (st.loan || st.leftClub || st.listed) continue;
+      if (st.loan || st.leftClub) continue;
+      if (st.listed) {
+        st.listingTicks=Math.min(200,(st.listingTicks || 0)+1);
+        continue;
+      }
       if (game.currentRound >= 6 && (Number(st.apps) || 0) <= 2 && rng() < 0.08) {
-        st.listed = true;
-
+        setTransferListed(game,p.id,true);
         game.news.unshift({
           date: (game.lastMatch && game.lastMatch.date) || game.fixtures[Math.min(game.currentRound, game.fixtures.length - 1)].date,
           headline: `${p.first} ${p.surname} requests a move`,
@@ -3581,16 +3608,20 @@
       if (!st.listed || st.loan || p.club!==game.teamId || rng()>=0.12) continue;
       const bids=game.transferOffers.filter(o=>o.playerId===p.id);
       if (bids.length>=2) continue;
-      const pool=buyers.filter(id=>!bids.some(o=>o.buyerId===id));
       const value=evaluatePlayer(p,game).valuation;
+      const pool=buyers.filter(id=>!bids.some(o=>o.buyerId===id) &&
+        value<=truncDiv(buyerLimit(game,teamById(id)),100)*115);
       // A second bidder can arrive immediately or in a later round.
       const count=!bids.length && rng()<0.25 ? 2 : 1;
       for (let i=0;i<count && pool.length;i++) {
         const [buyerId]=pool.splice(Math.floor(rng()*pool.length),1);
-        const fee=Math.max(1000,roundSignificant(Math.round(value*(0.8+rng()*0.5)),2));
-        const ceiling=fee+Math.max(100,Math.round(fee*(0.05+rng()*0.20)/100)*100);
+        const random=createOriginalRng(Math.floor(rng()*0x7fffffff));
+        const rawFee=openingBid(value,st.listingTicks,random);
+        const fee=roundSignificant(rawFee,3);
+        if (!fee) continue;
         game.transferOffers.push({id:[game.season,round,p.id,buyerId].join("-"),playerId:p.id,
-          buyerId,fee,ceiling,date,expires:Math.min(round+3,game.fixtures.length)});
+          buyerId,fee,rawFee,value,attempts:0,randomState:random.getState(),
+          date,expires:Math.min(round+3,game.fixtures.length)});
         game.news.unshift({date,headline:"Transfer offer for "+p.surname,
           body:`${teamById(buyerId).name} offer ${formatMoney(fee)} for ${p.first} ${p.surname}. Check your fax machine.`});
       }
@@ -3604,17 +3635,19 @@
   function setTransferListed(game,id,listed) {
     const p=playerById(id,game);
     if (!p || p.club!==game.teamId || game.playerState[id]?.loan || game.playerState[id]?.leftClub) return false;
-    ensurePlayerState(game,id).listed=listed;
+    const st=ensurePlayerState(game,id);
+    if (!listed || !st.listed) st.listingTicks=0;
+    st.listed=listed;
     if (!listed) game.transferOffers=game.transferOffers.filter(o=>o.playerId!==p.id);
     return true;
   }
 
-  function replyToOffer(game,id,action,amount) {
+  function replyToOffer(game,id,action) {
     const bid=game.transferOffers.find(o=>o.id===id);
     if (!bid || bid.expires<=game.currentRound) return {ok:false,error:"Offer expired"};
-    if (action==="reject") {
+    if (action==="end") {
       game.transferOffers=game.transferOffers.filter(o=>o.id!==id);
-      return {ok:true,message:"Offer rejected"};
+      return {ok:true,message:"Negotiations ended"};
     }
     const p=playerById(bid.playerId,game);
     const st=game.playerState[bid.playerId];
@@ -3623,23 +3656,31 @@
         !buyer || buyer.id===game.teamId || getSquad(buyer.id,0,game).length>=30)
       return {ok:false,error:"Transfer unavailable"};
     if (permanentSquadSize(game)<=16) return {ok:false,error:"The board requires at least 16 permanent players"};
-    if (action==="counter") {
-      if (bid.final || !Number.isSafeInteger(amount) || amount<=bid.fee)
-        return {ok:false,error:"Check your asking price"};
-      bid.fee=Math.min(amount,bid.ceiling);
-      bid.final=true;
-      bid.agreed=bid.fee===amount;
-      return {ok:true,message:bid.agreed?"Asking price met. Confirm to sell.":"The buyer has made a final offer"};
+    if (!Number.isSafeInteger(bid.fee) || bid.fee<=0) return {ok:false,error:"Invalid offer"};
+    // A separate stream per offer keeps replies stable across save/load and fax order.
+    // Older offers retain their agreed price and can still be accepted or declined.
+    const rng=createOriginalRng(bid.randomState ?? hashSeed(p.id,game.seed ^ buyer.id));
+    if (action==="reject") {
+      const raw=revisedBid(bid,bid.value ?? evaluatePlayer(p,game).valuation,buyerLimit(game,buyer),rng);
+      if (!raw) {
+        game.transferOffers=game.transferOffers.filter(o=>o.id!==id);
+        return {ok:true,message:buyer.name+" have withdrawn their bid"};
+      }
+      bid.rawFee=raw;
+      bid.fee=roundSignificant(raw,3);
+      bid.randomState=rng.getState();
+      bid.attempts=(bid.attempts || 0)+1;
+      bid.final=bid.attempts===RETRY_LIMITS.length;
+      return {ok:true,message:buyer.name+" now offer "+formatMoney(bid.fee)};
     }
-    if (action!=="accept" || !Number.isSafeInteger(bid.fee) || bid.fee<1000)
-      return {ok:false,error:"Invalid offer"};
+    if (action!=="accept") return {ok:false,error:"Invalid offer action"};
 
     const fee=bid.fee;
     setTransferListed(game,p.id,false);
     const moved=movePlayer(game,p,buyer.id);
     delete moved.state.appearanceFee;
     delete moved.state.insured;
-    setContract(game,moved.state,st.wage || evaluatePlayer(p,game).wageDemand,3);
+    setContract(game,moved.state,st.wage || evaluatePlayer(p,game).wageDemand,1+rng.int(3));
     if (game.tactics.lineup?.includes(p.id)) {
       const replacement=getSquad(game.teamId,0,game).find(x=>{
         const state=game.playerState[x.id];
@@ -4341,7 +4382,7 @@
     rolloverSeason,
     boardConfidenceMetrics,
     getBoardConfidence,
-    setTransferListed, replyToOffer,
+    setTransferListed, replyToOffer, openingBid, revisedBid,
     pendingCupDates, boardDeals, signBoards, signPlayer, borrowPlayer, renewContract, wageBillFor,
     roundSignificant,
     PLAYER_EVAL,

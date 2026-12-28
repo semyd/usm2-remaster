@@ -2289,10 +2289,8 @@
     const player=Engine.getSquad(game.teamId,0,game).find(p=>p.id===bid.playerId);
     if (!player) return "";
     const others=game.transferOffers.filter(o=>o.playerId===bid.playerId && o.id!==bid.id);
-    const step=Math.max(100,Math.round(bid.fee/2000)*100);
-    const asking=state.saleDraft?.id===bid.id ? state.saleDraft.amount : bid.fee+step;
     const rounds=bid.expires-game.currentRound;
-    const status=bid.final ? (bid.agreed?"Asking price met":"Final offer") : "Transfer offer";
+    const status=bid.final ? "Final offer" : bid.attempts ? "Revised offer" : "Transfer offer";
     const button=(label,choice)=>`<button data-action="saleReply" data-bid="${bid.id}" data-choice="${choice}">${label}</button>`;
     return `<div class="sale-fax">
       <div class="sale-player">${esc(player.first)} ${esc(player.surname)}</div>
@@ -2300,9 +2298,12 @@
       <div class="sale-amount">${status} · ${money(bid.fee)}</div>
       <div>Expires in ${rounds} league round${rounds===1?"":"s"}</div>
       <div class="sale-rival">${others.map(o=>`Also bidding: ${esc(Engine.teamById(o.buyerId).name)} · ${money(o.fee)}`).join("")}</div>
-      ${bid.final ? '<div class="sale-price">Accept Offer to complete the sale</div>' :
-        `<div class="sale-price">${button("−","less")}<strong data-amount="${asking}" data-step="${step}">${money(asking)}</strong>${button("+","more")}${button("Counteroffer","counter")}</div>`}
-      <div class="sale-actions">${button("View Player","view")}${button("Accept Offer","accept")}${button("Reject Offer","reject")}</div>
+      <div class="sale-actions">
+        ${button("View Player","view")}${button("Accept Offer","accept")}
+        ${button("Reject Offer","reject")}${button("Reject Transfer","end")}
+      </div>
+      <div class="sale-hint">${bid.final ? "Final bid. Rejection ends negotiations." :
+        "Reject Offer may bring a higher bid."}<br>Reject Transfer ends talks with this club.</div>
     </div>`;
   }
 
@@ -9559,7 +9560,6 @@
 
   function finishFax() {
     if (state.modal!=="faxViewer") return;
-    state.saleDraft=null;
     if (!state.openFaxes?.size) return;
     state.game.readFaxes=[...new Set([...(state.game.readFaxes||[]),...state.openFaxes])];
     state.openFaxes.clear();
@@ -11842,17 +11842,8 @@
         renderOverlay();
         return;
       }
-      const price=overlay.querySelector(".sale-price strong");
-      const amount=Number(price?.dataset.amount);
-      if (choice==="less" || choice==="more") {
-        const step=Number(price.dataset.step);
-        state.saleDraft={id,amount:Math.max(bid.fee+step,amount+(choice==="less"?-step:step))};
-        renderOverlay();
-        return;
-      }
-      const result=Engine.replyToOffer(state.game,id,choice,amount);
+      const result=Engine.replyToOffer(state.game,id,choice);
       if (result.ok) {
-        state.saleDraft=null;
         if (choice==="accept") state.faxIndex=0;
         if (!officeFaxes().length) closeCurrentModal();
         else renderOverlay();
