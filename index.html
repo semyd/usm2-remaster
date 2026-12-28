@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<title>USM2 HD Remaster · Build 242</title>
+<link rel="stylesheet" href="app.css?v=usm2-242">
+<link rel="stylesheet" href="menu.css?v=213">
+</head>
+<body data-screen="title">
+<dialog id="hub" aria-label="USM2 main menu" lang="en">
+  <div class="hub-frame">
+    <div class="hub-head">
+      <div class="hub-brand">
+        <svg viewBox="0 0 42 48" width="38" height="44" aria-hidden="true"><path fill="#ffda46" d="M1 1h40v25Q40 38 21 47 2 38 1 26Z"/><path fill="#07182a" d="M4 4h34v22Q36 36 21 43 6 36 4 26Z"/><path fill="#ffda46" d="M9 10h6v17l6 4 6-4V10h6v19L21 37 9 29ZM18 10h6v15h-6Z"/></svg>
+        <span>USM2</span><small>HD REMASTER</small>
+      </div>
+      <button id="hubBuild" type="button" data-library="changes">BUILD 242 <span>↗</span></button>
+    </div>
+    <div id="hubHome">
+      <div class="hub-hero">
+        <div class="hub-season">1996 / 97 SEASON</div>
+        <h1>Ultimate<br>Soccer<br>Manager <em>2</em></h1>
+        <button id="hubStart" type="button"><span>Start Game</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+      </div>
+      <nav class="hub-nav" aria-label="Media and updates">
+        <button data-library="video"><svg viewBox="0 0 32 32"><rect x="2" y="6" width="28" height="20" rx="3"/><path d="m13 11 8 5-8 5z"/></svg><span>Videos<small>5 videos</small></span></button>
+        <button data-library="sound"><svg viewBox="0 0 32 32"><path d="M3 13v6m5-12v18m5-22v26m6-19v12m5-16v20m5-13v6"/></svg><span>Sounds<small>Effects and voices</small></span></button>
+        <button data-library="music"><svg viewBox="0 0 32 32"><path d="M12 24V7l16-4v17M12 12l16-4"/><ellipse cx="8" cy="25" rx="4" ry="3"/><ellipse cx="24" cy="21" rx="4" ry="3"/></svg><span>Music<small>6 tracks</small></span></button>
+        <button data-library="changes"><svg viewBox="0 0 32 32"><path d="M4 14a12 12 0 1 1 2 9M4 6v8h8m4-5v8l5 3"/></svg><span>Changelog<small>What’s new?</small></span></button>
+      </nav>
+    </div>
+    <section id="hubDetail" hidden aria-labelledby="hubSection">
+      <button id="hubBack">← Main Menu</button>
+      <h2 id="hubSection"></h2>
+      <div id="hubMedia">
+        <div id="hubPlayer">
+          <div id="hubArt"><span>USM2</span></div>
+          <video id="hubVideo" controls playsinline preload="metadata" hidden></video>
+          <strong id="hubNow"></strong>
+          <audio id="hubAudio" controls preload="metadata" hidden></audio>
+          <div id="hubError" role="status"></div>
+        </div>
+        <div class="hub-list">
+          <select id="hubGroup" aria-label="Sound collection" hidden></select>
+          <div id="hubTracks"></div>
+        </div>
+      </div>
+      <div id="hubChanges" hidden>
+        <article><b>Build 242 · 28 December 2026</b><h3>Ground construction</h3><p>Click a building site to check the time remaining. Shops and car parks start earning money when construction finishes. Roads open immediately.</p></article>
+        <article><b>Build 241 · 28 December 2026</b><h3>Extra time and penalties</h3><p>Decisive cup ties can go to extra time. Follow the penalty shootout kick by kick or choose Show Result.</p></article>
+        <article><b>Build 240 · 27 December 2026</b><h3>Throw-ins</h3><p>Misplaced passes can cross either touchline. Choose Short or Long in Set Pieces. Match Reports counts throw-ins separately from interceptions.</p></article>
+        <article><b>Build 239 · 27 December 2026</b><h3>Possession and interceptions</h3><p>Passing, ball control, tackling and positioning influence possession. Goalkeepers react to shots. Open Reports during the match to see passes, interceptions and saves.</p></article>
+        <article><b>Build 238 · 27 December 2026</b><h3>Shots and set pieces</h3><p>Live shots now follow the match log. Selected players take corners, free kicks and penalties. The last attack can finish before the half-time and full-time whistles.</p></article>
+        <article><b>Build 237 · 27 December 2026</b><h3>Live match decisions</h3><p>Change tactics, send a team talk or bring on a substitute to influence the remaining minutes. Substitutes and outgoing players keep separate match records.</p></article>
+        <article><b>Build 236 · 27 December 2026</b><h3>Office phone and betting</h3><p>Place one bet per competitive fixture. The club pays the stake immediately and collects winning bets after the match. With Rigging enabled you can also approach opponents or request preferential transfer terms.</p></article>
+        <article><b>Build 235 · 26 December 2026</b><h3>Team Talk and win bonuses</h3><p>Set individual instructions and preview the cost of a win bonus. Players who take part in a competitive win receive the chosen percentage of their weekly pay. Check Player Bonus &amp; Fines in Accounts.</p></article>
+        <article><b>Build 234 · 26 December 2026</b><h3>Tactics on the pitch</h3><p>Draw runs and passes in the Tactics Editor. Players follow saved steps during live matches and switch shape when possession changes. Open-play runs also influence shooting and assist choices.</p></article>
+        <article><b>Build 233 · 26 December 2026</b><h3>Play friendly matches</h3><p>Arrange a home or away match by fax. Check the date in Fixtures and use Match Day to play it. Friendlies count towards fitness and home gate receipts without changing league standings.</p></article>
+        <article><b>Build 232 · 26 December 2026</b><h3>Bank and match results</h3><p>Click the bank desk to dismiss a prompt or the balances panel to see your account summary. Click either club name on the final result screen to open its manager profile.</p></article>
+        <article><b>Build 231 · 26 December 2026</b><h3>Scouting and player comparisons</h3><p>Scouts now record performances from matches the player actually played. Click a skill in Team Selection to compare players. Transfer lists now calculate each candidate’s value once per refresh.</p></article>
+        <article><b>Build 230 · 25 December 2026</b><h3>Sharper headings</h3><p>Restored the original shadow, highlights and letter spacing on bitmap headings.</p></article>
+        <article><b>Build 229 · 25 December 2026</b><h3>Changing room and SERRATEXT</h3><p>Click the pitch to enter the changing room. Right-click a player to pick up their name, then click a replacement. The clipboard opens Training Staff. Scout selection stays on the reports screen. Updated the transfer player card, telephone betting slip and teletext navigation.</p></article>
+        <article><b>Build 228 · 25 December 2026</b><h3>Changing room and kick-off</h3><p>Open Scouts &amp; Reports from the bag on the chair. Use the training sheets and staff clipboard in the changing room. Match Details now opens on an empty pitch. After OK, the four kick-off controls sit below the scoreboard.</p></article>
+        <article><b>Build 227 · 25 December 2026</b><h3>Office, ground and team controls</h3><p>Place buildings directly on the ground and click an outlet to manage merchandise and catering prices. Pick up a name with Swap Position and click the replacement. Review training plans, edit positions on the pitch, check shirt deals with the chairman and earn weekly advertising income. New seasons alternate home and away fixtures more evenly.</p></article>
+        <article><b>Build 226 · 24 December 2026</b><h3>Transfers and contracts</h3><p>Negotiate fees and wages, match a counteroffer with Meet, or sign a player on loan through the office fax. Appearance fees are paid once. Renewed contracts now affect payroll.</p></article>
+        <article><b>Build 225 · 24 December 2026</b><h3>Cup competitions</h3><p>Open Fixtures and select Cups to browse draws, results, European groups and winners. Play domestic and European ties alongside league games. Replays, second legs, extra time and penalties decide who advances. Existing careers enter the cups next season.</p></article>
+        <article><b>Build 224 · 24 December 2026</b><h3>League careers</h3><p>All five English divisions now play through the season. Check their tables on SERRATEXT. After the last league match, use Play Match to review promotions, relegations and simulated play-offs. Start New Season advances the calendar and keeps previous league records, ticket prices, sponsors and scouting assignments.</p></article>
+        <article><b>Build 223 · 24 December 2026</b><h3>Filing cabinet</h3><p>Club, Manager and Misc now share the Players tab layout. Browse both pages of Club Records, choose a club by division, check league progress and transfer history, or click the Misc information area to return to the office.</p></article>
+        <article><b>Build 222 · 24 December 2026</b><h3>Scouts and Ground Improvements</h3><p>Choose a club scout, set search criteria and watch a recommended player. Exit returns to the changing room. Ground Improvements now shows the stands, building previews and construction costs together. Check Building Stats, cancel placement to return to the building menu and confirm before demolition.</p></article>
+        <article><b>Build 221 · 24 December 2026</b><h3>Office navigation and accounts</h3><p>Returning to the office after loading or leaving Transfers restores the same room controls. Return from Accounts to the bank and from Team Selection to the changing room. View a transfer target and go back to the same offer.</p></article>
+        <article><b>Build 220 · 24 December 2026</b><h3>Sports Page</h3><p>Open the newspaper on the office desk or from the toolbar to see the original masthead, stadium photograph and columns. Use the arrow keys to browse stories and Exit to return to the office.</p></article>
+        <article><b>Build 219 · 24 December 2026</b><h3>Changing room</h3><p>Team Selection and Individual Training now share the classic squad table. Sort players without losing their lineup numbers. Select a training focus for each player, including reserves. Use the first aid cabinet to check injuries.</p></article>
+        <article><b>Build 218 · 24 December 2026</b><h3>Manager’s office</h3><p>Use the fax and telephone menus at the desk. Open the same Player Information file from the toolbar or the top drawer. Compare wages, stats, appearances and morale, then select a player for details.</p></article>
+        <article><b>Build 217 · 24 December 2026</b><h3>Classic toolbar</h3><p>The top bar shows your initial, club and fixture date. Hover or focus a button for help. Exit Current Screen and Escape now close the ground improvements panel first.</p></article>
+        <article><b>Build 216 · 24 December 2026</b><h3>Opening day news</h3><p>New careers start with the Local Council fax. The Notice Board and Newspaper stay closed until there is something to read. A healthy squad now gets the original short injury message in the changing room.</p></article>
+        <article><b>Build 215 · 24 December 2026</b><h3>Classic game setup</h3><p>Start New Game and Load Old Game are back in their original positions. Pick a manager name from your local history, scroll through clubs and choose your starting cash before setting game options. Edit club details and player ratings, then use Files to save named datasets in this browser. Career saves still use one browser slot.</p></article>
+        <article><b>Build 214 · 24 December 2026</b><h3>English main menu</h3><p>The main menu, media library, playback messages and changelog are now in English.</p></article>
+        <article><b>Build 213 · 24 December 2026</b><h3>New main menu</h3><p>Watch five videos, listen to six music tracks and explore 22 sound effects and 198 voice clips. Select Menu at the top of the game to return here, then Resume Game to pick up where you left off.</p></article>
+        <article><b>Research · Rounds 209–212</b><h3>Training, finances and matches</h3><p>We examined ticket prices, bank accounts and training schedules in the original DOS game. We can now read match history from saved games. The web simulation doesn’t use these findings yet.</p></article>
+        <article><b>Game · Rounds 205–208</b><h3>Stadium and manager shortcuts</h3><p>Open stadium details from a fixture or result. Jump to the manager’s profile from Player Details or Team Training.</p></article>
+      </div>
+    </section>
+  </div>
+</dialog>
+<div id="chrome">
+  <div class="chrome-left">
+    <span class="dot"></span>
+    <span id="chromeTitle">USM2 HD shell</span>
+  </div>
+  <div class="chrome-right">
+    <button id="btnHub" type="button">Menu</button>
+    <button id="btnTitle" type="button">Title screen</button>
+    <button id="btnMusic" type="button">Music: On</button>
+    <button id="btnFullscreen" type="button">Fullscreen</button>
+  </div>
+</div>
+<div id="viewport">
+  <div id="stage">
+    <img id="screenBg" src="assets/classic/start.png" alt="USM2 screen">
+    <div id="overlay" class="overlay"></div>
+    <div id="toolbar"></div>
+    <div id="toast"></div>
+  </div>
+</div>
+<script src="assets/data.js?v=usm2-213"></script>
+  <script src="assets/commentary_data.js?v=usm2-213"></script>
+<script src="assets/fonts_data.js?v=usm2-213"></script>
+<script src="assets/ground_data.js?v=usm2-213"></script>
+<script src="assets/speech_data.js?v=usm2-213"></script>
+<script src="fonts.js?v=usm2-230"></script>
+<script src="engine.js?v=usm2-242"></script>
+<script src="assets/anm_data.js?v=usm2-213"></script>
+<script src="assets/formations_data.js?v=usm2-213"></script>
+<script src="assets/match_sprites_data.js?v=usm2-213"></script>
+<script src="menu.js?v=214"></script>
+<script src="app.js?v=usm2-242"></script>
+</body>
+</html>

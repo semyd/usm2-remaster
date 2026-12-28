@@ -1,0 +1,12 @@
+@eaDir/
+.DS_Store
+.env*
+*.log
+*.pem
+*.key
+assets/
+.dev/game/
+.dev/re/build/
+.dev/re/analysis/screens/
+node_modules/
+__pycache__/

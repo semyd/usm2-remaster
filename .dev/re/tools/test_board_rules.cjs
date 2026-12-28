@@ -1,0 +1,71 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const root=path.resolve(process.argv[2]||'.');
+global.window={};
+for(const name of ['assets/data.js','assets/ground_data.js','engine.js'])require(path.join(root,name));
+const E=window.USM2Engine;
+const base=E.createGame(0), changed=E.deserializeGame(E.serializeGame(base));
+const t=changed.tactics;
+const rows=()=>E.formationPositions(t.formation);
+t.boards={};
+function edit(mode,zone,step,command,x){
+  const players=rows();
+  players[9]={...players[9],x,y:40,move:command};
+  t.boards[[t.formation,mode,zone,step].join('/')]=players;
+}
+edit('Move',3,0,'Pass',63);
+edit('Move',3,1,'Move',86);
+edit('Move',3,2,'Shoot',88);
+edit('Defend Posn',8,0,undefined,30);
+edit('Set Piece',0,1,'Wait',80);
+edit('Set Piece',2,1,'Dribble',42);
+assert.equal(E.boardPlan(t,3,true).frames[1].players[9].u,.14);
+assert.equal(E.boardPlan(t,3,true).frames[1].players[9].v,.6);
+assert.equal(E.boardPlan(t,0,false,false),null);
+assert.equal(E.boardPlan({...t,formation:'other'},3),null);
+const js=fs.readFileSync(path.join(root,'app.js'),'utf8');
+const code=js.slice(js.indexOf('  function startBoardSequence('),js.indexOf('  function stopMatchAnim('));
+const runtime={matchFieldToScreen:(x,y)=>({x,y}),matchFacingFrom:()=>0};
+vm.runInNewContext(code,runtime);
+for(const side of [0,1]){
+ const plans=restart=>Array.from({length:10},(_,i)=>E.boardPlan(t,i,side,restart));
+ const owner={team:side,n:10,u:side?.3:.7,v:.4,role:'FWD',animClock:0};
+ const mate={...owner,n:9,v:.7};
+ const scene={ownSide:side,players:[owner,mate],openPlay:plans(false),restarts:plans(true),simTime:0,ball:{owner,u:owner.u,v:owner.v}};
+ const tick=()=>runtime.tickBoardSequence(scene);
+ runtime.startBoardSequence(scene,side);
+ tick();assert(runtime.followBoardOrder(scene,owner));
+ assert.equal(scene.ball.flight.targetPlayer,mate);
+ scene.simTime=1.2;tick();
+ runtime.moveMatchPlayers(scene,{},.1,false);
+ assert.equal(owner.targetU,side?.14:.86);
+ assert(side?owner.u<.3:owner.u>.7);
+ scene.ball={owner,u:owner.u,v:owner.v};
+ scene.simTime=2.4;tick();
+ assert(runtime.followBoardOrder(scene,owner));assert(!scene.ball.flight);assert.equal(scene.ball.owner,owner);
+ scene.match={homeId:0,awayId:1};owner.playerId=11;mate.playerId=22;
+ runtime.startEventVisual(scene,{type:"chance",teamId:side,playerId:11,stat:"shotOff"});
+ assert.equal(scene.ball.flight.kind,"wide");assert.equal(scene.ball.flight.targetPlayer,owner);
+ scene.ball.owner={team:1-side};tick();assert.equal(scene.sequence.index,8);
+ runtime.startBoardSequence(scene,side,0);scene.ball={owner,u:owner.u,v:owner.v};tick();
+ assert(runtime.followBoardOrder(scene,owner));
+ runtime.moveMatchPlayers(scene,{},.1,false);assert.equal(owner.targetU,owner.u);
+ runtime.startBoardSequence(scene,side,2);tick();assert(runtime.followBoardOrder(scene,owner));
+ assert.equal(runtime.boardTarget(scene,owner).move,'Dribble');
+}
+const inactive=E.deserializeGame(E.serializeGame(base));
+inactive.tactics.boards={'other/Move/3/0':rows()};
+assert.deepEqual(E.computeRound(base),E.computeRound(inactive));
+const player=E.getLineup(base,0)[9].id;
+const live=(g,seed)=>E.simulateLiveMatch(0,2,E.createOriginalRng(seed),g);
+let normal=0,custom=0;
+for(let seed=1;seed<=128;seed++){
+ const a=live(base,seed),b=live(changed,seed);
+ assert.deepEqual(a,live(inactive,seed));
+ const shots=m=>m.events.filter(e=>e.playerId===player&&['shotOff','shotOn','goal'].includes(e.stat)).length;
+ normal+=shots(a);custom+=shots(b);
+}
+assert(custom>normal);
+console.log('128 wedstrijden, schoten nummer 10 zonder/met instructies',normal,custom);

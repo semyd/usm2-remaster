@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USM2 HD Remaster — local preview</title>
+<style>
+  :root {
+    --bg: #0b1016;
+    --panel: #141d27;
+    --panel2: #1b2835;
+    --line: #2b3d50;
+    --text: #e8eef5;
+    --muted: #93a7bb;
+    --accent: #56c1ff;
+    --gold: #ffcb6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  header {
+    padding: 20px 26px 14px;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(180deg, #152231, #0b1016);
+  }
+  h1 { margin: 0 0 6px; font-size: 22px; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  main { max-width: 1500px; margin: 0 auto; padding: 20px 24px 50px; }
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    margin-bottom: 14px;
+  }
+  button.tab {
+    background: var(--panel); color: var(--muted); border: 1px solid var(--line);
+    border-radius: 9px; padding: 8px 14px; cursor: pointer; font-size: 13px;
+  }
+  button.tab.active { background: var(--accent); color: #05121d; border-color: var(--accent); font-weight: 650; }
+  .mode {
+    margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap;
+  }
+  .mode label {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--panel); border: 1px solid var(--line);
+    padding: 7px 10px; border-radius: 9px; font-size: 13px; color: var(--muted);
+    cursor: pointer;
+  }
+  .stage-wrap {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 14px; padding: 14px; box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  }
+  .compare {
+    position: relative; width: 100%; overflow: hidden;
+    border-radius: 10px; background: #000; line-height: 0;
+  }
+  .compare img {
+    display: block; width: 100%; height: auto; user-select: none; pointer-events: none;
+  }
+  #classicLayer { position: absolute; inset: 0; overflow: hidden; }
+  #classicLayer img {
+    position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  #hdLayer { position: relative; }
+  #hdLayer img { image-rendering: auto; }
+  .divider {
+    position: absolute; top: 0; bottom: 0; width: 2px; background: var(--gold);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.6); pointer-events: none;
+  }
+  .divider::after {
+    content: "◀ ▶"; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%); white-space: nowrap;
+    background: var(--gold); color: #171000; font-size: 12px; line-height: 1;
+    padding: 6px 8px; border-radius: 999px; font-weight: 700;
+  }
+  .labels {
+    display: flex; justify-content: space-between; margin-top: 10px;
+    color: var(--muted); font-size: 12px;
+  }
+  .labels strong { color: var(--text); }
+  input[type=range] { width: 100%; accent-color: var(--gold); margin-top: 10px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-top: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .card h2 { margin: 0 0 8px; font-size: 14px; color: var(--gold); }
+  .card p, .card li { color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .card ul { margin: 6px 0 0; padding-left: 18px; }
+  .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; font-size: 11px; color: var(--muted); margin-right: 5px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 22px; border-top: 1px solid var(--line); padding-top: 12px; }
+  body.hd-only #classicLayer, body.hd-only .divider, body.hd-only input[type=range] { display: none; }
+  body.classic-only #hdLayer img { image-rendering: pixelated; }
+  body.classic-only #classicLayer { display: none; }
+  body.classic-only .divider { display: none; }
+  body.classic-only input[type=range] { display: none; }
+</style>
+</head>
+<body class="compare-mode">
+<header>
+  <h1>USM2 HD Remaster — classic / HD compare</h1>
+  <div class="sub" style="margin-bottom:8px"><a href="index.html" style="color:#56c1ff">← Back to the HD club shell</a></div>
+  <div class="sub">Original 640×480 PAK2 frames vs. 3× Lanczos-3 remastered frames (1920×1440). Local-use prototype with original assets; no external requests.</div>
+</header>
+<main>
+  <div class="toolbar">
+    <button class="tab active" data-scene="title">TITLE.PIC</button>
+    <button class="tab" data-scene="start">START.PIC</button>
+    <div class="mode" role="group" aria-label="View mode">
+      <label><input type="radio" name="mode" value="compare" checked> Compare slider</label>
+      <label><input type="radio" name="mode" value="hd"> HD remaster only</label>
+      <label><input type="radio" name="mode" value="classic"> Classic 640×480</label>
+    </div>
+  </div>
+
+  <div class="stage-wrap">
+    <div class="compare" id="stage">
+      <div id="hdLayer"><img id="hdImg" alt="HD remastered frame"></div>
+      <div id="classicLayer"><img id="classicImg" alt="Original 640x480 frame"></div>
+      <div class="divider" id="divider" style="left:50%"></div>
+    </div>
+    <div class="labels">
+      <span><strong>Classic</strong> · 640×480 · nearest-neighbour</span>
+      <span><strong>HD remaster</strong> · 1920×1440 · Lanczos-3</span>
+    </div>
+    <input id="split" type="range" min="0" max="100" value="50" aria-label="Compare position">
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <h2>What is remastered here</h2>
+      <p>The 256-colour indexed PAK2 frames are palette-expanded and resampled to 1920×1440 with a separable Lanczos-3 filter. Composition, colours, logos and layout stay the same; pixels become smooth at modern resolutions.</p>
+      <div><span class="pill">640×480 → 1920×1440</span><span class="pill">PAK2 decoded</span><span class="pill">ALL.PAL #0</span></div>
+    </div>
+    <div class="card">
+      <h2>Next remaster steps</h2>
+      <ul>
+        <li>Rebuild menus, panels, HUD and text as crisp high-resolution vector/CSS layers on top of the remastered backgrounds.</li>
+        <li>Extract glyph bitmaps from <code>TEXTFONT.BIT</code>, <code>BIGFONT.BIT</code>, <code>SMALLFNT.BIT</code> and <code>TITLEFNT.BIT</code> for a high-res font set.</li>
+        <li>Remaster sprites/icons (<code>*.BIT</code>, <code>*.SPR</code>) and animation frames (<code>*.ANM</code>).</li>
+        <li>Match screen: redraw pitch, players and scoreboard as scalable vector/canvas layers.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Scope note</h2>
+      <p>This preview covers the two flagship screens. A full HD UI needs the same treatment per screen plus reconstructed interaction hotspots. Original artwork remains for local use only; publishable builds should ship own artwork or import the user's local files.</p>
+    </div>
+  </div>
+  <footer>Generated from the user's local UltSocM2 copy by <code>usm2-clone/tools/remaster_hd.py</code>.</footer>
+</main>
+<script>
+const SCENES = {
+  title: { classic: "assets/classic/title.png", hd: "assets/hd/title_hd.png" },
+  start: { classic: "assets/classic/start.png", hd: "assets/hd/start_hd.png" }
+};
+let current = "title";
+const hdImg = document.getElementById("hdImg");
+const classicImg = document.getElementById("classicImg");
+const split = document.getElementById("split");
+const divider = document.getElementById("divider");
+const classicLayer = document.getElementById("classicLayer");
+
+function applyScene(name) {
+  current = name;
+  const s = SCENES[name];
+  hdImg.src = s.hd;
+  classicImg.src = s.classic;
+  document.querySelectorAll("button.tab").forEach(b => b.classList.toggle("active", b.dataset.scene === name));
+}
+function applySplit(value) {
+  const p = Math.max(0, Math.min(100, Number(value)));
+  split.value = p;
+  classicLayer.style.clipPath = `inset(0 ${100 - p}% 0 0)`;
+  divider.style.left = p + "%";
+}
+function applyMode(mode) {
+  document.body.classList.remove("hd-only", "classic-only");
+  if (mode === "hd") document.body.classList.add("hd-only");
+  else if (mode === "classic") document.body.classList.add("classic-only");
+  else applySplit(split.value);
+}
+document.querySelectorAll("button.tab").forEach(btn => btn.addEventListener("click", () => applyScene(btn.dataset.scene)));
+document.querySelectorAll('input[name="mode"]').forEach(r => r.addEventListener("change", () => applyMode(r.value)));
+split.addEventListener("input", () => applySplit(split.value));
+applyScene("title");
+applySplit(50);
+</script>
+</body>
+</html>
