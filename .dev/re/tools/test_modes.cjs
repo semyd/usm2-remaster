@@ -55,6 +55,17 @@ const assert = require('node:assert/strict');
       await click('.ob-teamsheet');await shot(mode+'-team');
       const snapshot=()=>p.evaluate(()=>[overlay.innerText,localStorage.getItem('usm2-hd-save')]);
       const before=await snapshot();
+      for (const target of [hd?'original':'hd',mode]) {
+        const selector='#graphics [data-graphics="'+target+'"]';
+        if (!hd) await p.setViewport({width:390,height:844});
+        await click(selector);
+        assert.equal(await p.$eval('#graphics [aria-pressed=true]',el=>el.dataset.graphics),target);
+        assert.equal(await p.evaluate(()=>document.documentElement.dataset.mode),target);
+        assert.equal(await p.$eval('#hub',el=>el.open),false);
+        assert.deepEqual(await snapshot(),before);
+        assert(await p.$eval('#chrome',el=>el.scrollWidth<=el.clientWidth));
+        if (!hd) await p.setViewport({width:1024,height:810});
+      }
       await click('#btnHub');await click(hd?'#hubStart':'#hubStartHD');
       assert.deepEqual(await snapshot(),before);
       await click('#btnHub');await click(hd?'#hubStartHD':'#hubStart');

@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| 247 | Top bar graphics selector | Switch modes on desktop and mobile while keeping the team selection screen and save intact |
 | [246](build-246.md) | Animated HD rooms | Pointer motion, mode switching, reduced motion and click handling |
 | [245](build-245.md) | Graphics modes | Switch during team selection and compare saves after a match |
 | [244](build-244.md) | Negotiating sales | Repeat bids, withdrawal, fees and contract duration |

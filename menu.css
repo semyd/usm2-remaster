@@ -82,3 +82,26 @@
  #hub .launch{min-width:0;flex:1;padding:12px;gap:3px;font-size:15px;white-space:nowrap}
  #hub .launch svg{display:none}
 }
+
+/* The graphics selector stays available outside the launcher. */
+#graphics{display:flex;padding:2px;background:#07121f;border:1px solid #cfae63;border-radius:8px}
+#chrome #graphics button{padding:5px 10px;background:transparent;color:#fff4d7;border:0;border-radius:5px;cursor:pointer;font-weight:600}
+#chrome #graphics button:hover{background:#324259}
+#chrome #graphics button[aria-pressed=true]{background:#ffda46;color:#111d2a}
+#graphics button:focus-visible{outline:2px solid white;outline-offset:1px}
+@media(max-width:680px){
+  #chrome{padding:0 6px}
+  #chrome .chrome-left{display:none}
+  #chrome .chrome-right{width:100%;justify-content:center;gap:4px}
+  #chrome button,#chrome #graphics button{padding:6px 7px;font-size:12px}
+  #graphics span{display:none}
+}
+@media(max-width:480px){
+  #chrome{height:74px}
+  #viewport{top:74px}
+  #chrome .chrome-right{display:grid;grid-template-columns:repeat(3,1fr)}
+  #graphics{grid-column:span 2}
+  #graphics button{flex:1}
+  #graphics span{display:inline}
+  #chrome button,#chrome #graphics button{padding:6px 2px}
+}

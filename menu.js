@@ -107,7 +107,11 @@
     hub.dispatchEvent(new Event("menuopen"));
     (document.documentElement.dataset.mode === "hd" ? get("StartHD") : start).focus({preventScroll:true});
   };
-  function launch(mode) {
+  const graphics = document.querySelectorAll("#graphics button");
+  function setGraphics(mode) {
+    for (const button of graphics) {
+      button.setAttribute("aria-pressed", String(button.dataset.graphics === mode));
+    }
     document.documentElement.dataset.mode = mode;
     if (mode === "hd" && !get("Pack")) {
       const pack = document.createElement("link");
@@ -117,6 +121,12 @@
       pack.href = "assets/hd/openusm/pack.css?v=245";
       document.head.append(pack);
     }
+  }
+  for (const button of graphics) {
+    button.onclick = () => setGraphics(button.dataset.graphics);
+  }
+  function launch(mode) {
+    setGraphics(mode);
     reset();
     hub.close();
     for (const label of home.querySelectorAll(".launch span")) label.textContent = "Resume Game";
