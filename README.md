@@ -1,10 +1,10 @@
 # USM2 HD Remaster
 
-**Build 247 · 1996/97 season · English interface**
+**Build 248 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
-Choose **Original** for the classic presentation or **HD Remaster** for new scenery, toolbar icons and restyled menus. Switch directly in the top bar beside **Menu**. The gold button shows the active mode. Both modes use the same match engine and save slot. [Hover over HD room objects](.dev/re/analysis/build-246.md) to open drawers, feed the fax or trace a pass on the tactics board. Some panels still use classic graphics. [Graphics and compatibility notes](.dev/re/analysis/build-245.md)
+Choose **Original** for the classic presentation or **HD Remaster** for new scenery, toolbar icons, restyled menus and [HD match graphics](.dev/re/analysis/build-248.md). Switch directly in the top bar beside **Menu**. The gold button shows the active mode. Both modes use the same match engine and save slot. [Hover over HD room objects](.dev/re/analysis/build-246.md) to open drawers, feed the fax or trace a pass on the tactics board. Some panels still use classic graphics. [Graphics and compatibility notes](.dev/re/analysis/build-245.md)
 
 [Feature status](#feature-status) · [Screenshots](#screenshots) · [Setup](#local-setup) · [Controls](#controls-and-saves) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
 
@@ -49,7 +49,11 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher and HD views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher and match views come from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+
+| HD kick-off | HD live match |
+| :---: | :---: |
+| [![Fixture card and starting positions](docs/screenshots/hd-prematch.jpg)](docs/screenshots/hd-prematch.jpg) | [![Live match with player positions and ball on the map](docs/screenshots/hd-live.jpg)](docs/screenshots/hd-live.jpg) |
 
 | HD manager’s office | HD team selection |
 | :---: | :---: |
@@ -64,7 +68,7 @@ The launcher and HD views come from build 247. The classic gameplay examples com
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 247 main menu</summary>
+<summary>View the build 248 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -130,6 +134,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 | --- | --- |
 | [index.html](index.html) and [menu.js](menu.js) | Start screen, media library and changelog |
 | [app.js](app.js) | Screens, mouse controls, match display and browser storage |
+| [hd-match.js](hd-match.js) | HD pitch, players, ball and position map |
 | [engine.js](engine.js) | Match simulation, competitions, players, finances and stadium construction |
 | [fonts.js](fonts.js) | Bitmap font rendering |
 | [app.css](app.css) and [menu.css](menu.css) | Game and main menu styles |

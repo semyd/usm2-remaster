@@ -138,3 +138,63 @@ html:not([data-mode=hd]) .hd-motion {display:none}
 html[data-mode=hd].open-art .room-bench .bench-help {display:none}
 html[data-mode=hd].open-art .ob-fax:is(:hover,:focus-visible) .office-label {bottom:0}
 html[data-mode=hd].open-art .ob-phone:is(:hover,:focus-visible) .office-label {bottom:135%}
+
+/* Match day. Keep the existing scoring links and control hit areas. */
+.hd-field {display:none;position:absolute;inset:0 auto auto 0;pointer-events:none}
+html[data-mode=hd] .hd-field {display:block}
+html[data-mode=hd] .u-scorestrip :is(.u-team-bar,.u-comp-bar) {
+  border:0;padding:0 15px;box-shadow:inset 0 3px #f4d184,inset 0 -3px #090f19;
+}
+html[data-mode=hd] .u-team-bar {background-image:linear-gradient(#ffffff24,#0003)!important}
+html[data-mode=hd] .u-scorestrip .u-comp-bar {background:var(--wine)}
+html[data-mode=hd] .u-scorestrip .u-score-digits {
+  min-width:68px;justify-content:center;flex-shrink:0;background:#081729e6;color:var(--ivory);
+  margin-right:-15px;border-left:2px solid #fff4
+}
+html[data-mode=hd] .u-scorestrip .u-score-digits text {fill:var(--ivory)}
+html[data-mode=hd] .u-scorestrip .u-clock {padding-left:16px;border-left:2px solid #f1d38b77;flex-shrink:0}
+html[data-mode=hd] .u-scorestrip .u-venue {overflow:hidden;white-space:nowrap}
+html[data-mode=hd] .u-scorestrip .dos-bitmap {
+  background:none!important;color:inherit;width:auto!important;height:auto!important;
+  font:700 10px/1.1 Arial,sans-serif;filter:none;text-shadow:0 1px 2px #0004
+}
+html[data-mode=hd] .u-scorestrip .u-score-digits .dos-bitmap {font-size:14px;color:var(--ivory)}
+html[data-mode=hd] .u-scorestrip ~ :is(.u-left-block,.u-right-panel) {background:var(--glass);border-color:#b59051}
+html[data-mode=hd] .u-scorestrip ~ .u-bottom-strip {background:linear-gradient(#143a55,#061522);border-color:#b59051}
+html[data-mode=hd] .u-scorestrip ~ .u-btn {
+  background:var(--ocean);border:2px solid #ad8d58;border-radius:8px;
+  box-shadow:inset 0 2px #fff3,0 3px 6px #0005
+}
+html[data-mode=hd] .u-scorestrip ~ .u-btn:is(.red,[data-action=preKickOff],[data-action=setupKickOff]) {
+  background:var(--wine);border-color:var(--brass)
+}
+html[data-mode=hd] .u-scorestrip ~ .u-btn.is-on {background:#155f59;box-shadow:inset 0 0 0 3px #f4cb70}
+html[data-mode=hd] .u-scorestrip ~ .u-btn:is(:hover,:focus-visible):not(.is-idle,.is-disabled) {border-color:#fff1b1;filter:brightness(1.25)}
+.hd-fixture,.hd-radar {display:none;pointer-events:none;position:absolute;z-index:6}
+html[data-mode=hd] .hd-fixture {
+  display:flex;align-items:center;justify-content:space-evenly;left:0;top:1146px;width:1080px;height:201px;
+  background:linear-gradient(115deg,#112c47,#071827);color:#e4be6d;text-align:center;
+  font:600 25px/1.45 Arial,sans-serif;letter-spacing:2px;text-transform:uppercase
+}
+.hd-fixture strong {display:block;color:#fffae8;font:bold 43px/1.45 Georgia,serif;text-transform:none;letter-spacing:0}
+.hd-fixture i {
+  width:142px;height:130px;background:radial-gradient(circle at 50% 0,#081a2c 14%,var(--trim) 15% 18%,transparent 19%),
+    linear-gradient(100deg,#ffffff33,transparent 35%,#0002 70%,#0005),var(--shirt);
+  clip-path:polygon(28% 0,72% 0,100% 20%,87% 48%,75% 40%,76% 100%,24% 100%,25% 40%,13% 48%,0 20%)
+}
+html[data-mode=hd] .hd-radar {display:block;top:1162px;left:1280px;background:#113f3d;border-radius:10px}
+html[data-mode=hd] :is(.match-details-classic,.u-indiv-label,.u-speed-label) .dos-bitmap {
+  background:none!important;width:auto!important;height:auto!important;line-height:1.12;color:#fff4d9;font-family:Arial,sans-serif;font-size:10px
+}
+html[data-mode=hd] .match-details-classic {background:var(--glass);border-color:var(--brass);box-shadow:0 12px 35px #061326a6}
+html[data-mode=hd] .match-details-head {background:var(--wine);border-color:var(--brass)}
+html[data-mode=hd] .match-details-head .dos-bitmap {font:bold 15px Georgia,serif}
+html[data-mode=hd] .match-details-foot {background:#0b2338;border-color:var(--brass)}
+html[data-mode=hd] .match-details-foot button {background:var(--ocean);border:2px solid var(--brass);box-shadow:none;border-radius:7px}
+html[data-mode=hd] body[data-screen=matchscr] #toast {bottom:390px}
+html[data-mode=hd] .u-scorestrip .u-team-bar.away {background-color:var(--away-bg)!important}
+html[data-mode=hd] .u-team-bar.away .u-team-name {color:var(--away-ink)!important}
+html[data-mode=hd] .u-team-bar.away .u-team-name text {fill:var(--away-ink)}
+html[data-mode=hd] .hd-fixture div {max-width:680px}
+html[data-mode=hd] .hd-fixture strong {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+html[data-mode=hd] .match-details-head .dos-heading {box-shadow:none;background:none;border:none}

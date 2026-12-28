@@ -3825,11 +3825,15 @@
     return `<span class="ready-label${color === "#101010" ? " dark-ink" : ""}${font === "titlefnt" ? " dos-heading" : ""}">${esc(text)}</span>`;
   }
 
+  function hdAwayKit(home, away) {
+    return home[0] === away[0] ? [home[1],home[0]] : away;
+  }
   function matchScoreStripHtml(m, score, clockText, phase) {
     const homeTeam = Engine.teamById(m.homeId) || {};
     const awayTeam = Engine.teamById(m.awayId) || {};
     const hk = matchBarKit(m.homeId, m.awayId);
     const ak = matchBarKit(m.awayId, m.homeId);
+    const hdAway = hdAwayKit(hk,ak);
     const venue = homeTeam.stadium || "The Stadium";
     const ready = ["details", "pre", "setup"].includes(phase);
     const label = ready ? readyLabel : mfont;
@@ -3840,7 +3844,7 @@
           <button type="button" class="u-team-name u-team-link" data-action="liveScoreTeamProfile" data-team="${m.homeId != null ? m.homeId : ""}" title="Open manager profile" style="color:${hk[1]}">${label((ready ? "> " : "") + (homeTeam.name || m.homeName || "Home"), hk[1], "newfont8", { scale: 2.5, tracking: 1 })}</button>
           ${drawScore(score.home, "liveHomeScore", hk[1])}
         </div>
-        <div class="u-team-bar away" style="${mstyle(180, 360, 180, 20)};background:${ak[0]}">
+        <div class="u-team-bar away" style="${mstyle(180, 360, 180, 20)};background:${ak[0]};--away-bg:${hdAway[0]};--away-ink:${hdAway[1]}">
           <button type="button" class="u-team-name u-team-link" data-action="liveScoreTeamProfile" data-team="${m.awayId != null ? m.awayId : ""}" title="Open manager profile" style="color:${ak[1]}">${label("< " + (awayTeam.name || m.awayName || "Away"), ak[1], "newfont8", { scale: 2.5, tracking: 1 })}</button>
           ${drawScore(score.away, "liveAwayScore", ak[1])}
         </div>
@@ -4581,6 +4585,13 @@
       } else if (phase === "pre") {
         html += matchLeftBlockHtml(live, m, phase, minute);
         html += preKickoffPanelHtml();
+        const homeKit = matchBarKit(m.homeId,m.awayId);
+        const awayKit = hdAwayKit(homeKit,matchBarKit(m.awayId,m.homeId));
+        html += `<div class="hd-fixture">
+          <i style="--shirt:${homeKit[0]};--trim:${homeKit[1]}"></i>
+          <div>${esc(fixture.competition || "League match")}<strong>${esc(Engine.teamById(m.homeId)?.stadium || "Match day")}</strong>
+          ${esc(fixture.date ? longEnglishDate(fixture.date) : "")}</div>
+          <i style="--shirt:${awayKit[0]};--trim:${awayKit[1]}"></i></div>`;
       } else if (phase === "live" || phase === "ft") {
         html += matchLeftBlockHtml(live, m, phase, minute);
         if (state.matchSelectedPlayer) {
@@ -4589,6 +4600,7 @@
           html += cutsceneHtml(live);
         } else {
           html += `<div class="u-right-panel tall" style="${mstyle(360, 382, 280, 98)}"></div>`;
+          if (phase==="live") html += '<canvas class="hd-radar" width="440" height="260" aria-hidden="true"></canvas>';
           html += liveMoreButtonHtml(phase);
         }
       }
@@ -6068,6 +6080,12 @@
       } catch (_) { /* ignore */ }
     }
 
+    const radar = overlay.querySelector(".hd-radar");
+    const kits = liveInfo0 && [
+      matchBarKit(liveInfo0.homeId,liveInfo0.awayId),
+      matchBarKit(liveInfo0.awayId,liveInfo0.homeId)
+    ];
+    if (kits) kits[1] = hdAwayKit(kits[0], kits[1]);
     function drawSprite(p, x, y, facing, loopFrame, scale) {
       const set = scene.sprites, SPR = set.SPR;
       if (!SPR) return;
@@ -6116,6 +6134,8 @@
       const liveNow = state.liveMatch;
       const isLiveNow = !!(liveNow && liveNow.phase === "live");
       const animPaused = !isLiveNow || liveNow.shootoutStep!=null || liveNow.paused || liveNow.halfTime || liveNow.cutscene || liveNow.replay || liveNow.tacticsOverlay || liveNow.teamSelection || !!state.modal;
+      const hd = document.documentElement.dataset.mode === "hd" && window.USM2HDMatch;
+      if (hd) hd.mount(canvas, bg.src, matchFieldToScreen);
       ctx.clearRect(0, 0, 1920, 1440);
       if (scene.match && liveNow?.phase !== "details") {
         prepareMatchSprites(scene, liveNow, scene.homeName, scene.awayName);
@@ -6125,6 +6145,7 @@
         }
         const set = scene.sprites, SPR = set.SPR;
         const ball = scene.ball;
+        if (hd && radar) hd.radar(radar,scene,kits);
         const bs = matchFieldToScreen(ball.u, ball.v);
         // Draw players + ball in depth order so nearer players overlap farther ones.
         const items = [];
@@ -6134,10 +6155,12 @@
           items.push({ kind: "p", p, x: s.x, y: s.y });
         }
         items.push({ kind: "b", x: bs.x, y: bs.y - Math.max(0, ball.z || 0) * 1.15 });
-        items.sort((a, b) => a.y - b.y);
+        // Keep the HD ball visible at the feet of nearby players.
+        items.sort((a, b) => hd && a.kind !== b.kind ? (a.kind === "b" ? 1 : -1) : a.y - b.y);
         for (const it of items) {
           if (it.kind === "b") {
-            if (SPR && set.ballReady) {
+            if (hd) hd.ball(ctx,it.x,it.y,bs.y);
+            else if (SPR && set.ballReady) {
               const bw = SPR.ball.w, bh = SPR.ball.h;
               const s = 1.35;
               ctx.drawImage(set.ballImg, Math.round(it.x - bw * s / 2), Math.round(it.y - bh * s / 2), bw * s, bh * s);
@@ -6151,7 +6174,8 @@
             const p = it.p;
             const depthScale = 2.15 + p.v * 1.15;
             const loopFrame = p.moving ? (Math.floor(p.animClock) % 5 + 5) % 5 : 0;
-            drawSprite(p, it.x, it.y, p.facing, loopFrame, depthScale);
+            if (hd) hd.player(ctx,p,it.x,it.y,depthScale,kits[p.team]);
+            else drawSprite(p, it.x, it.y, p.facing, loopFrame, depthScale);
           }
         }
         if (isLiveNow && liveNow.numbers) {
@@ -6163,7 +6187,7 @@
           ctx.lineWidth = 5;
           for (const q of scene.players) {
             const sc = 2.15 + q.v * 1.15;
-            const yy = q.baseY - 43 * sc;
+            const yy = q.baseY - (hd ? 39 : 43) * sc;
             ctx.strokeText(String(q.n), q.baseX, yy);
             ctx.fillText(String(q.n), q.baseX, yy);
           }
