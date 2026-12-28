@@ -1,4 +1,6 @@
-# Menucontrole USM2 · build 242
+# USM2 gameplay and interface notes · Build 243
+
+[Incoming transfer offers](bediening243.md) covers the fax inbox, competing bids, counteroffers and sale deadlines.
 
 Zie [Bouwplaatsen](bediening242.md) voor de bouwduur, oplevering, omzet en sloop.
 

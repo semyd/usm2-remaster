@@ -4,7 +4,7 @@ set -eu
 cd /volume1/docker/usm2
 case "${1:-live}" in
   live) build=. ;;
-  stage) build=.dev/re/build/ronde242 ;;
+  stage) build=.dev/re/build/ronde243 ;;
   *) echo "Gebruik: sh .dev/re/tools/test_career.sh [live|stage]" >&2; exit 2 ;;
 esac
 node --check "$build/engine.js"
@@ -13,6 +13,7 @@ node .dev/re/tools/test_rooms.cjs "$build"
 node .dev/re/tools/test_building_rules.cjs "$build"
 node .dev/re/tools/test_scouts.cjs "$build"
 node .dev/re/tools/test_transfers.cjs "$build"
+node .dev/re/tools/test_sales.cjs "$build"
 node .dev/re/tools/test_cup_rules.cjs "$build"
 node .dev/re/tools/test_extratime_rules.cjs "$build"
 node .dev/re/tools/test_friendly_rules.cjs "$build"
@@ -28,6 +29,7 @@ for club in 0 2; do
 done
 sh .dev/re/tools/test_rooms_ui.sh "${1:-live}"
 sh .dev/re/tools/test_transfers_ui.sh "${1:-live}"
+sh .dev/re/tools/test_sales_ui.sh "${1:-live}"
 sh .dev/re/tools/test_cups_ui.sh "${1:-live}"
 sh .dev/re/tools/test_prematch_ui.sh "${1:-live}"
 sh .dev/re/tools/test_routes229.sh "${1:-live}"

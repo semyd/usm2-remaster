@@ -1,13 +1,13 @@
 # USM2 HD Remaster
 
-**Build 242 · 1996/97 season · English interface**
+**Build 243 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
 [Setup](#local-setup) · [Controls and saves](#controls-and-saves) · [Source code](#source-code) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
 
 > [!IMPORTANT]
-> This repository contains the source code, tests and development notes. **Playing the game requires the separately maintained `assets/` directory for web build 242.** The original DOS installation uses a different file layout and cannot be used directly.
+> This repository contains the source code, tests and development notes. **Playing the game requires the separately maintained `assets/` directory for web build 243.** The original DOS installation uses a different file layout and cannot be used directly.
 
 ## Features
 
@@ -34,7 +34,7 @@ cd usm2-remaster
 
 ### 2. Add the game assets
 
-Place the complete `assets/` directory alongside `index.html`. If you already have a working copy of web build 242, use its asset directory. Check these example paths to confirm the layout.
+Place the complete `assets/` directory alongside `index.html`. If you already have a working copy of web build 243, use its asset directory. Check these example paths to confirm the layout.
 
 ```text
 usm2-remaster/
@@ -66,6 +66,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Start Game �
 
 - **Main menu** — Browse videos, sounds and music, or open **Changelog** to see what changed in each build.
 - **Team Selection** — Right-click a player to pick up their name. Click another player to swap positions. Press **Esc** to cancel.
+- **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. Compare bids, view the player or send a counteroffer. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/bediening243.md).
 - **Stadium** — Click the pitch to enter the changing room. Click a construction site to check the time remaining.
 - **Resume a career** — Choose **Start Game → Load Old Game** in the same browser profile at the same address.
 
@@ -100,9 +101,10 @@ With `assets/` in place, run these simulations from the repository root. The fin
 ```sh
 node .dev/re/tools/test_extratime_rules.cjs .
 node .dev/re/tools/test_building_rules.cjs .
+node .dev/re/tools/test_sales.cjs .
 ```
 
-The first test simulates 64 second-leg cup ties and checks when extra time applies. The second covers ten construction types, including completion, income, saving and demolition.
+The first test simulates 64 second-leg cup ties and checks when extra time applies. The second covers ten construction types, including completion, income, saving and demolition. The third checks incoming offers, squad limits, payments and next-season squads.
 
 The full [career test suite](.dev/re/tools/test_career.sh) uses the Synology test environment with Docker, the local `dk` command and fixed paths. Some development notes link to screenshots and DOS captures stored outside this repository.
 

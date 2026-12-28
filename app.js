@@ -2284,6 +2284,28 @@
     return notices;
   }
 
+  function transferFax(bid) {
+    const game=state.game;
+    const player=Engine.getSquad(game.teamId,0,game).find(p=>p.id===bid.playerId);
+    if (!player) return "";
+    const others=game.transferOffers.filter(o=>o.playerId===bid.playerId && o.id!==bid.id);
+    const step=Math.max(100,Math.round(bid.fee/2000)*100);
+    const asking=state.saleDraft?.id===bid.id ? state.saleDraft.amount : bid.fee+step;
+    const rounds=bid.expires-game.currentRound;
+    const status=bid.final ? (bid.agreed?"Asking price met":"Final offer") : "Transfer offer";
+    const button=(label,choice)=>`<button data-action="saleReply" data-bid="${bid.id}" data-choice="${choice}">${label}</button>`;
+    return `<div class="sale-fax">
+      <div class="sale-player">${esc(player.first)} ${esc(player.surname)}</div>
+      <div>Valuation ${money(playerValue(player))} · Wages ${money(playerWage(player))}/wk</div>
+      <div class="sale-amount">${status} · ${money(bid.fee)}</div>
+      <div>Expires in ${rounds} league round${rounds===1?"":"s"}</div>
+      <div class="sale-rival">${others.map(o=>`Also bidding: ${esc(Engine.teamById(o.buyerId).name)} · ${money(o.fee)}`).join("")}</div>
+      ${bid.final ? '<div class="sale-price">Accept Offer to complete the sale</div>' :
+        `<div class="sale-price">${button("−","less")}<strong data-amount="${asking}" data-step="${step}">${money(asking)}</strong>${button("+","more")}${button("Counteroffer","counter")}</div>`}
+      <div class="sale-actions">${button("View Player","view")}${button("Accept Offer","accept")}${button("Reject Offer","reject")}</div>
+    </div>`;
+  }
+
   function officeFaxes() {
     const baseDate = (state.game.fixtures && state.game.fixtures[0] && state.game.fixtures[0].date) || state.game.date || "";
     const faxes = [{
@@ -2301,8 +2323,11 @@
       body: n.body,
       player: n.faxPlayer || null
     })));
-    return messages.map(f=>({...f,key:[f.date,f.headline,f.player].join("|")}))
-      .filter(f=>!state.game.readFaxes?.includes(f.key));
+    const bids=(state.game.transferOffers || []).map(bid=>({
+      bid,from:Engine.teamById(bid.buyerId).name,date:bid.date,key:bid.id
+    }));
+    return bids.concat(messages.map(f=>({...f,key:[f.date,f.headline,f.player].join("|")}))
+      .filter(f=>!state.game.readFaxes?.includes(f.key)));
   }
 
   function officeStaticMarkup() {
@@ -7380,14 +7405,14 @@
       if (!faxes.length) return officeMessage("No Faxes Received");
       state.faxIndex = Math.max(0, Math.min(faxes.length - 1, Number(state.faxIndex) || 0));
       const f = faxes[state.faxIndex];
-      (state.openFaxes ||= new Set()).add(f.key);
+      if (!f.bid) (state.openFaxes ||= new Set()).add(f.key);
       const date=new Date(f.date);
       const n=date.getUTCDate();
       const ordinal=n+([11,12,13].includes(n)?"th":({1:"st",2:"nd",3:"rd"}[n%10]||"th"));
       const stamp=date.toLocaleString("en-GB",{weekday:"long",timeZone:"UTC"})+" "+ordinal+" "+date.toLocaleString("en-GB",{month:"long",year:"numeric",timeZone:"UTC"});
       return `<div class="modal-backdrop office-popup"><div class="dos-start"><div class="fax-letter dos-panel">
         <header><b class="dos-heading">Fax Message</b><time>${esc(stamp)}</time></header>
-        <section>To: &nbsp; ${esc(t.name)}<br>From: &nbsp;${esc(f.from)}<p>${f.body.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</p></section>
+        <section>To: &nbsp; ${esc(t.name)}<br>From: &nbsp;${esc(f.from)}${f.bid ? transferFax(f.bid) : `<p>${f.body.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</p>`}</section>
         <footer>${faxes.length>1?'<button data-action="prevFax">Previous</button><button data-action="nextFax">Next</button>':""}
         <button data-action="closeModal">Exit</button></footer></div></div></div>`;
     }
@@ -7578,6 +7603,7 @@
         if (Number(ps.injuries) > 0) return "Injured";
         return "Available";
       };
+      const offerCount = game.transferOffers.filter(o=>o.playerId===selectedId).length;
       const listedCount = squad.filter((p) => (states[p.id] || {}).listed).length;
       return `
         <div class="modal-backdrop">
@@ -7620,11 +7646,12 @@
                     ["Status", st.listed ? "On transfer list" : "Not listed"]
                   ].map(([k, v]) => `<div class="transfer-sell-summary-row"><span>${mfont(k, "#fff7e4", "newfont8", { scale: 1.0, tracking: 0.18 })}</span><strong>${mfont(String(v), "#fff7e4", "newfont8", { scale: 1.0, tracking: 0.16 })}</strong></div>`).join("")}
                 </div>
-                <div class="transfer-sell-hint">${mfont(st.listed ? "This player is offered to other clubs. Remove from the list to keep him at the club." : "Place this player on the transfer list so other clubs can make an offer.", "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.14 })}</div>` : `<div class="transfer-sell-hint">No players in the squad.</div>`}
+                <div class="transfer-sell-hint">${mfont(st.listed ? "Check the fax machine for offers. Only accepting an offer completes the sale." : "Place this player on the transfer list so other clubs can make an offer.", "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.14 })}</div>` : `<div class="transfer-sell-hint">No players in the squad.</div>`}
               </div>
             </div>
             <div class="transfer-sell-footer">
               <button type="button" class="transfer-sell-btn confirm" data-action="transferSellToggle">${mfont(st.listed ? "Remove From List" : "List Player", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.26 })}</button>
+              ${offerCount ? `<button type="button" class="transfer-sell-btn" data-action="viewSaleOffers" data-player="${selectedId}">${mfont("Offers ("+offerCount+")", "#fff7e4", "newfont8")}</button>` : ""}
               <button type="button" class="transfer-sell-btn exit" data-action="closeModal">${mfont("Close", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.26 })}</button>
             </div>
           </div>
@@ -8253,7 +8280,8 @@
       const pstat = (state.game.playerState && state.game.playerState[p.id]) || {};
       const apps = Number(pstat.apps) || 0;
       const goals = Number(pstat.goals) || 0;
-      if (!ownPlayer && ["transfers","scouts","tv"].includes(state.screen)) {
+      const fromBid=state.playerDetailReturnModal==="faxViewer";
+      if (fromBid || (!ownPlayer && ["transfers","scouts","tv"].includes(state.screen))) {
         const waiting=state.screen==="scouts" && !state.scoutReports?.[state.scoutSelected]?.observations?.length;
         const info=[["Wages",pstat.wage?money(pstat.wage):"----"],["Contract",pstat.contractWeeks!=null?pstat.contractWeeks+" weeks":"----"],
           ["Value",playerValue(p).toLocaleString("en-GB")],["Joined Club",pstat.joined||"----"],["Insured",pstat.insured?"Yes":"----"]];
@@ -8266,7 +8294,7 @@
             <div class="stat-title">Contract Info</div>${lines(info)}</section>
             <article><div>${stats(["Total","Apps (Subs)","Gls","Assts","MOM","Perf","Yellow","Red"])}</div>
             <div>${stats(["This Season",apps||"--",goals||"--",pstat.assists??"--",pstat.mom??"--",apps?pstat.form??"--":"--",pstat.yellow??"--",pstat.red??"--"])}</div></article></main>
-          <footer><button data-action="transferApproach" ${waiting?"disabled":""}>Approach Player</button><button data-action="closeModal">Exit</button></footer>
+          <footer>${fromBid?"":`<button data-action="transferApproach" ${waiting?"disabled":""}>Approach Player</button>`}<button data-action="closeModal">Exit</button></footer>
           </div></div>`;
       }
       return `
@@ -9530,7 +9558,9 @@
   }
 
   function finishFax() {
-    if (state.modal!=="faxViewer" || !state.openFaxes?.size) return;
+    if (state.modal!=="faxViewer") return;
+    state.saleDraft=null;
+    if (!state.openFaxes?.size) return;
     state.game.readFaxes=[...new Set([...(state.game.readFaxes||[]),...state.openFaxes])];
     state.openFaxes.clear();
     renderToolbar();
@@ -9545,7 +9575,7 @@
     const genericReturn = state.modal === "playerDetailClassic" ? null : (state.modalReturn || null);
     stopSpeech();
     state.modal = returnToReports ? "liveReports" : (returnToLoanList ? "loanList" : (returnToModal || genericReturn));
-    state.modalReturn = null;
+    if (returnToModal!=="faxViewer") state.modalReturn=null;
     state.playerDetailFromLiveReports = false;
     state.playerDetailFromLoanList = false;
     state.playerDetailReturnModal = null;
@@ -11792,6 +11822,45 @@
       renderOverlay();
       return;
     }
+    if (action==="viewSaleOffers") {
+      const index=officeFaxes().findIndex(f=>f.bid?.playerId===Number(el.dataset.player));
+      if (index<0) return;
+      state.modalReturn="transferSellClassic";
+      state.modal="faxViewer";
+      state.faxIndex=index;
+      renderOverlay();
+      return;
+    }
+    if (action==="saleReply") {
+      const {bid:id,choice}=el.dataset;
+      const bid=state.game.transferOffers.find(o=>o.id===id);
+      if (!bid || state.modal!=="faxViewer") return;
+      if (choice==="view") {
+        state.playerDetailId=bid.playerId;
+        state.playerDetailReturnModal="faxViewer";
+        state.modal="playerDetailClassic";
+        renderOverlay();
+        return;
+      }
+      const price=overlay.querySelector(".sale-price strong");
+      const amount=Number(price?.dataset.amount);
+      if (choice==="less" || choice==="more") {
+        const step=Number(price.dataset.step);
+        state.saleDraft={id,amount:Math.max(bid.fee+step,amount+(choice==="less"?-step:step))};
+        renderOverlay();
+        return;
+      }
+      const result=Engine.replyToOffer(state.game,id,choice,amount);
+      if (result.ok) {
+        state.saleDraft=null;
+        if (choice==="accept") state.faxIndex=0;
+        if (!officeFaxes().length) closeCurrentModal();
+        else renderOverlay();
+        renderToolbar();
+      }
+      showToast(result.message || result.error);
+      return;
+    }
     if (action === "nextFax") {
       const faxes = officeFaxes();
       state.faxIndex = faxes.length ? ((Number(state.faxIndex) || 0) + 1) % faxes.length : 0;
@@ -12152,7 +12221,8 @@
         renderOverlay();
         return;
       } else if (what === "list") {
-        st.listed = !st.listed;
+        if (!Engine.setTransferListed(state.game,selected.id,!st.listed)) { showToast("Player unavailable"); return; }
+        renderToolbar();
         showToast(st.listed ? `${selected.surname} placed on the transfer list` : `${selected.surname} removed from the transfer list`);
       } else if (what === "insurance") {
         st.insured = !st.insured;
@@ -12198,6 +12268,7 @@
         showToast(result.error);
         return;
       }
+      renderToolbar();
       showToast("Contract signed");
       state.contractOffer = null;
       state.cabPlayerAction = null;
@@ -13401,8 +13472,9 @@
       if (!state.game.playerState[p.id]) state.game.playerState[p.id] = {};
       const st = state.game.playerState[p.id];
       if (st.loan) { showToast("Player on loan"); return; }
-      st.listed = !st.listed;
+      if (!Engine.setTransferListed(state.game,p.id,!st.listed)) { showToast("Player unavailable"); return; }
       playSfx("TURN.WAV");
+      renderToolbar();
       renderOverlay();
       showToast(st.listed ? `${p.first} ${p.surname} placed on the transfer list` : `${p.first} ${p.surname} removed from the transfer list`);
       return;
