@@ -1,10 +1,10 @@
 # USM2 HD Remaster
 
-**Build 245 · 1996/97 season · English interface**
+**Build 246 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
-Choose **Original** for the classic presentation or **HD Remaster** for new scenery, toolbar icons and restyled menus. Select **Menu** to switch in the middle of a career. Both modes use the same match engine and save slot. Some panels and animations still use classic graphics. [Graphics and compatibility notes](.dev/re/analysis/build-245.md)
+Choose **Original** for the classic presentation or **HD Remaster** for new scenery, toolbar icons and restyled menus. Select **Menu** to switch in the middle of a career. Both modes use the same match engine and save slot. [Hover over HD room objects](.dev/re/analysis/build-246.md) to open drawers, feed the fax or trace a pass on the tactics board. Some panels still use classic graphics. [Graphics and compatibility notes](.dev/re/analysis/build-245.md)
 
 [Feature status](#feature-status) · [Screenshots](#screenshots) · [Setup](#local-setup) · [Controls](#controls-and-saves) · [Tests](#running-tests) · [Development notes](.dev/re/analysis/menu_parity.md)
 
@@ -49,7 +49,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher and HD views come from build 245. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 246 and the HD views from build 245. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD manager’s office | HD team selection |
 | :---: | :---: |
