@@ -1165,6 +1165,9 @@
       condition: clamp(Math.round(r.condition), 10, 100)
     }));
 
+    // Instant scores and shot totals have already been calculated. Summaries
+    // can describe those attempts, but must never invent additional saves.
+    const savesLeft = new Map([[homeId,homeStats.shotsOn-homeGoals],[awayId,awayStats.shotsOn-awayGoals]]);
     const chances = clamp(Math.round((homeStats.shotsOff + awayStats.shotsOff) / 3), 2, 8);
     for (let i = 0; i < chances; i++) {
       const isHome = rng() < 0.55;
@@ -1177,10 +1180,14 @@
       const lines = [
         `Chance for ${team.name} from a corner, cleared by the defence.`,
         `${shooter ? shooter.name : team.name} shoots from distance — just wide.`,
-        `Good save! The ${team.nickname || team.name} keeper keeps it level.`,
+        `Good save! ${(isHome ? awayTeam : homeTeam).name}’s goalkeeper keeps the shot out.`,
         `Free kick for ${team.name} on the edge of the box.`
       ];
-      const lineIdx = Math.floor(rng() * lines.length);
+      let lineIdx = Math.floor(rng() * lines.length);
+      if (lineIdx === 2) {
+        if (!oppKeeper || !savesLeft.get(teamId)) lineIdx = 3;
+        else savesLeft.set(teamId,savesLeft.get(teamId)-1);
+      }
       const origPool = (typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN))
         ? window.USM2_COMMENTARY_PLAIN
         : (typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : []);
@@ -1193,6 +1200,7 @@
         minute: 1 + Math.floor(rng() * 90),
         type: "chance",
         teamId,
+        ...(lineIdx === 2 ? {kind:"save",stat:"shotOn",keeperId:oppKeeper.id,playerId:shooter?.id} : {}),
         text: originalLine || lines[lineIdx]
       });
     }
@@ -1215,16 +1223,26 @@
     if (rint(4) === 0) {
       const isHome = rng() < 0.5;
       const teamId = isHome ? homeId : awayId;
-      const team = isHome ? homeTeam : awayTeam;
-      events.push({
-        minute: 1 + Math.floor(rng() * 90),
-        type: "chance",
-        teamId,
-        text: `PENALTY to ${team.name}! The referee points to the spot.`
-      });
+      // Preserve the existing random draw. Attach the penalty to a recorded
+      // unassisted goal or save rather than adding an unresolved award.
+      const taker = teamId === game.teamId ? game.tactics?.penaltyTakerId : null;
+      const attempts = events.filter(e => e.teamId === teamId && e.playerId != null &&
+        (taker == null || e.playerId === taker) &&
+        ((e.type === "goal" && e.assistId == null) || e.kind === "save") &&
+        !events.some(other => other.playerId === e.playerId && other.minute <= e.minute &&
+          (other.type === "red" || other.type === "injury")));
+      const attempt = attempts[Math.floor(rng() * attempts.length)];
+      if (attempt) {
+        attempt.penalty = true;
+        const player = (isHome ? homeRows : awayRows).find(r => r.id === attempt.playerId);
+        const team = isHome ? homeTeam : awayTeam;
+        attempt.text = attempt.type === "goal"
+          ? `Goal for ${team.name}! ${player.name} scores from the spot.`
+          : `Penalty saved! ${(isHome ? awayTeam : homeTeam).name}’s goalkeeper denies ${player.name}.`;
+      }
     }
     const priority = { goal: 0, red: 1, yellow: 2, injury: 3, chance: 4 };
-    events.sort((a, b) => a.minute - b.minute || (priority[a.type] || 9) - (priority[b.type] || 9));
+    events.sort((a, b) => a.minute - b.minute || (priority[a.type] ?? 9) - (priority[b.type] ?? 9));
 
     return {
       homeId,
@@ -1489,7 +1507,7 @@
         stats.shotsOn++;
         const stopper=keeper || oppRows.find(available);
         if (stopper) stopper.rating += 1;
-        if (keeper) (isHome?awayStats:homeStats).saves++;
+        if (stopper) (isHome?awayStats:homeStats).saves++;
         restart(!isHome,stopper?.id);
         const custom = rint(2) === 0 ? origLine() : null;
         events.push({

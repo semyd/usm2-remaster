@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [250](build-250.md) | Match reports | Pitch, home capacity, saves, Instant penalties and extra-time statistics |
 | [249](build-249.md) | HD soundtrack | Music previews, room changes, muting and mode switching |
 | [248](build-248.md) | HD match day | Live position map, weather, player movement and switching modes while paused |
 | 247 | Top bar graphics selector | Switch modes on desktop and mobile while keeping the team selection screen and save intact |

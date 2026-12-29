@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 249 · 1996/97 season · English interface**
+**Build 250 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -33,7 +33,7 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 | Area | What still differs or needs verification |
 | --- | --- |
-| Match simulation | Passing, player movement, goalkeeping, tactical effects and penalty conversion use estimated weights. Live and Instant use separate calculations. Shootouts show each result without a dedicated kick animation. |
+| Match simulation | Passing, player movement, goalkeeping, tactical effects and penalty conversion use estimated weights. Live and Instant use separate calculations. [Instant penalty highlights](.dev/re/analysis/build-250.md) are estimates. Shootouts show each result without a dedicated kick animation. |
 | Transfers and recruitment | Opening prices and repeat offers use [recovered DOS rules](.dev/re/analysis/market243.md). The fax inbox, three-round deadline, interest probability and two-buyer limit are browser choices. |
 | Training and scouting | Weekly plans, coaching, search and match observations work. Training intensity, skill gains, scout accuracy and observation limits need further comparison. |
 | Club finances | Banking, tickets, advertising, shirt deals, bonuses and shop revenue work. Sponsor offers, sales demand, attendance and construction times use estimates. |
@@ -49,7 +49,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 249 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 250 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -68,7 +68,7 @@ The launcher comes from build 249 and the match views from build 248. The HD off
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 249 main menu</summary>
+<summary>View the build 250 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 

@@ -4418,15 +4418,31 @@
     return html;
   }
 
+  // One description for the fixture card, pitch artwork and live report.
+  const MATCH_PITCHES = [
+    {quality:"Good", weather:"Dry / good pitch", image:"matchscr"},
+    {quality:"Wet", weather:"Wet pitch", image:"matchwet"},
+    {quality:"Muddy", weather:"Muddy pitch", image:"matchmud"},
+    {quality:"Icy", weather:"Icy pitch", image:"matchice"},
+    {quality:"Firm", weather:"Dry / firm pitch", image:"matchscr"}
+  ];
+  function matchPitch(m, fixture) {
+    const index = Number(fixture?.round || 1) + Number(m.homeId || 0) * 3 + Number(m.awayId || 0) * 5;
+    return MATCH_PITCHES[index % MATCH_PITCHES.length];
+  }
+
+  function matchCapacity(homeId, game) {
+    const ground = homeId === game.teamId ? Engine.ensureGround(game) : Engine.createGround(Engine.teamById(homeId));
+    return Engine.groundCapacity(ground);
+  }
+
   function matchDetailsHtml(m, fixture) {
     const homeTeam = Engine.teamById(m.homeId) || {};
     const awayTeam = Engine.teamById(m.awayId) || {};
     const venue = homeTeam.stadium || "The Stadium";
     const competition = fixture && fixture.competition ? fixture.competition : "In The League";
     const referee = m.referee ? m.referee.name : "M Riley";
-    const pitchVals = ["Good", "Bare", "Icy", "Muddy", "Wet"];
-    const variant = (Number((fixture && fixture.round) || 1) + Number(m.homeId || 0) * 3 + Number(m.awayId || 0) * 5) % 5;
-    const pitch = pitchVals[variant] || "Good";
+    const pitch = matchPitch(m, fixture).quality;
     const lines = [
       `${homeTeam.name || m.homeName} Vs ${awayTeam.name || m.awayName}`,
       "At",
@@ -4470,11 +4486,22 @@
     if (m && m.live && Array.isArray(m.events)) {
       const home = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
       const away = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
-      if (m.stats && (minute >= 90 || minute===m.possessionFrames?.length)) {
+      if (m.stats && minute >= (m.possessionFrames?.length ?? 90)) {
         return {
           home: Object.assign({}, home, m.stats.home || {}),
           away: Object.assign({}, away, m.stats.away || {})
         };
+      }
+      if (m.passes) {
+        for (const stats of [home,away]) Object.assign(stats,{passes:0,completed:0,passesOut:0,interceptions:0,throwIns:0,saves:0});
+        for (const pass of m.passes) {
+          if (pass.minute > minute) break;
+          const side = pass.home ? home : away;
+          side.passes++;
+          if (pass.out) side.passesOut++;
+          else if (pass.interceptor != null) (pass.home ? away : home).interceptions++;
+          else side.completed++;
+        }
       }
       for (const e of m.events) {
         if (e.minute > minute) continue;
@@ -4483,6 +4510,7 @@
         if (target) {
           if (e.type === "goal") target.shotsOn++;
           if (e.stat === "shotOn") target.shotsOn++;
+          if (m.passes && e.kind === "save" && e.keeperId != null) (side === "home" ? away : home).saves++;
           if (e.stat === "shotOff") target.shotsOff++;
           if (e.stat === "corner") target.corners++;
           if (e.stat==="throwIn") target.throwIns=(target.throwIns||0)+1;
@@ -4497,12 +4525,12 @@
         }
       }
       const frames = m.possessionFrames || [];
-      if (frames.length) {
-        const end = Math.max(1, Math.min(frames.length, Math.floor(minute)));
+      if (frames.length && minute >= 1) {
+        const end = Math.min(frames.length, Math.floor(minute));
         let homeFrames = 0;
         for (let i = 0; i < end; i++) homeFrames += Number(frames[i]) || 0;
         const pct = Math.round((homeFrames / (end * 4)) * 100);
-        home.possession = Math.max(25, Math.min(75, pct));
+        home.possession = pct;
         away.possession = 100 - home.possession;
       }
       return { home, away };
@@ -6886,7 +6914,7 @@
       const items = [
         ["liveReports", "Reports — team stats &amp; player ratings"],
         ["liveHighlights", "Highlights — match event timeline"],
-        ["liveInfo", "Match Info — venue, weather, referee, attendance"],
+        ["liveInfo", "Match Info — venue, weather, referee, capacity"],
         ["openTeamTalkOverlay", "Team Talk — tactics &amp; substitutions overlay"],
         ["liveTeamTalk", "Team Talk Message — Encourage / Calm / Demand"],
         ["liveSubs", "Substitutes — take off / bring on"],
@@ -7020,9 +7048,8 @@
       } else {
         title = "Match Info";
         const fixture = live.computed.fixture;
-        const variant = (Number(fixture.round || 1) + Number(m.homeId || 0) * 3 + Number(m.awayId || 0) * 5) % 5;
-        const weather = ["Dry / good pitch", "Wet pitch", "Muddy pitch", "Icy pitch", "Dry / firm pitch"][variant];
-        const capacity = Engine.groundCapacity(Engine.ensureGround(state.game));
+        const {weather} = matchPitch(m, fixture);
+        const capacity = matchCapacity(m.homeId, state.game);
         const infoRows = [
           ["Fixture", `${m.homeName} v ${m.awayName}`],
           ["Round", String(fixture.round || "")],
@@ -9819,16 +9846,9 @@
     if (!state.liveMatch || !state.liveMatch.computed || !state.liveMatch.computed.selectedMatch) return;
     const m = state.liveMatch.computed.selectedMatch;
     const fixture = state.liveMatch.computed.fixture || {};
-    const variant = (Number(fixture.round || 1) + Number(m.homeId || 0) * 3 + Number(m.awayId || 0) * 5) % 5;
-    const files = [
-      "assets/classic/matchscr.png",
-      "assets/classic/matchwet.png",
-      "assets/classic/matchmud.png",
-      "assets/classic/matchice.png",
-      "assets/classic/matchscr.png"
-    ];
-    bg.src = files[variant];
-    bg.alt = ["Match day", "Wet pitch", "Muddy pitch", "Icy pitch", "Match day"][variant];
+    const pitch = matchPitch(m, fixture);
+    bg.src = "assets/classic/" + pitch.image + ".png";
+    bg.alt = pitch.weather;
   }
 
   function fitStage() {
