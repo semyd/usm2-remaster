@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 248 · 1996/97 season · English interface**
+**Build 249 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -49,7 +49,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher and match views come from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 249 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -68,7 +68,7 @@ The launcher and match views come from build 248. The HD office and team views c
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 248 main menu</summary>
+<summary>View the build 249 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -87,7 +87,7 @@ cd usm2-remaster
 
 ### 2. Add the game assets
 
-For the optional HD artwork, put your copy of the demo in `assets/openusm/OpenUSM Demo.html` and run `node .dev/re/tools/prepare_hd.cjs` from the repository root. The live server already has the prepared artwork. [Asset preparation and fallback](.dev/re/analysis/build-245.md#prepare-the-optional-artwork)
+For the optional HD artwork, put your copy of the demo in `assets/openusm/OpenUSM Demo.html` and run `node .dev/re/tools/prepare_hd.cjs` from the repository root. Run `node .dev/re/tools/prepare_music.cjs` to import the two [HD music tracks](.dev/re/analysis/build-249.md) from the same file. The live server already has both packs. [Asset preparation and fallback](.dev/re/analysis/build-245.md#prepare-the-optional-artwork)
 
 Place the complete `assets/` directory alongside `index.html`. If you already have a working copy of web build 244, use its asset directory. Check these example paths to confirm the layout.
 
@@ -119,7 +119,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 
 ## Controls and saves
 
-- **Main menu** — Browse videos, sounds and music, or open **Changelog** to see what changed in each build.
+- **Main menu** — Browse videos, sounds and eight music tracks, or open **Changelog** to see what changed in each build.
 - **Team Selection** — Right-click a player to pick up their name. Click another player to swap positions. Press **Esc** to cancel.
 - **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. **Reject Offer** may prompt a higher bid. **Reject Transfer** ends talks with that club. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/build-244.md).
 - **Stadium** — Click the pitch to enter the changing room. Click a construction site to check the time remaining.

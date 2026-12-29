@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [249](build-249.md) | HD soundtrack | Music previews, room changes, muting and mode switching |
 | [248](build-248.md) | HD match day | Live position map, weather, player movement and switching modes while paused |
 | 247 | Top bar graphics selector | Switch modes on desktop and mobile while keeping the team selection screen and save intact |
 | [246](build-246.md) | Animated HD rooms | Pointer motion, mode switching, reduced motion and click handling |

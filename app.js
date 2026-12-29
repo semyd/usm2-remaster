@@ -240,6 +240,7 @@
     "MUSIC5.WAV — The Bank",
     "MUSIC6.WAV — Match day"
   ];
+  const HD_TRACKS = window.USM2HDTracks || [];
   const SCREEN_MUSIC_TRACK = {
     title: 0, start: 0, ground: 0,
     manascr: 1,
@@ -289,11 +290,26 @@
     updateMusicButton();
   }
 
-  function loadMusicTrack() {
-    music = new Audio(MUSIC_TRACKS[musicIndex % MUSIC_TRACKS.length]);
-    music.loop = false;
+  let hdMusicUnavailable = false;
+  function hdMusicEnabled() {
+    return document.documentElement.dataset.mode === "hd" && HD_TRACKS.length && !hdMusicUnavailable;
+  }
+
+  function loadMusicTrack(hd = false) {
+    if (music) {
+      music.onended = music.onerror = null;
+      music.pause();
+    }
+    const track = music = new Audio(hd ? HD_TRACKS[musicIndex][1] : MUSIC_TRACKS[musicIndex]);
+    track.loop = hd;
+    if (hd) track.onerror = () => {
+      if (music !== track) return;
+      hdMusicUnavailable = true;
+      syncMusicForScreen(state.screen, true);
+    };
     music.volume = 0.45;
     music.preload = "auto";
+    if (hd) return;
     music.onended = () => {
       if (!musicArmed || !state.options.music) return;
       musicIndex = (musicIndex + 1) % MUSIC_TRACKS.length;
@@ -305,7 +321,7 @@
   }
 
   function startMusic() {
-    if (hub?.open) return;
+    if (hub?.open || state.modal === "video") return;
     if (!musicArmed || !music || !state.options.music) return;
     if (!music.paused) return;
     try {
@@ -319,16 +335,18 @@
     try { music.pause(); } catch (_) { /* ignore */ }
   }
 
-  function syncMusicForScreen(name) {
-    if (!musicArmed || !Object.prototype.hasOwnProperty.call(SCREEN_MUSIC_TRACK, name)) return;
-    const desired = SCREEN_MUSIC_TRACK[name];
-    if (desired === musicIndex && music) {
+  function syncMusicForScreen(name, switching = false) {
+    if (!musicArmed) return;
+    const hd = !!hdMusicEnabled();
+    if (!hd && !switching && SCREEN_MUSIC_TRACK[name] == null) return;
+    const desired = hd ? (name === "chairscr" ? 1 : 0) : (SCREEN_MUSIC_TRACK[name] ?? 0);
+    if (desired === musicIndex && music && music.loop === hd) {
       if (state.options.music) startMusic();
       return;
     }
     stopMusic();
     musicIndex = desired;
-    try { loadMusicTrack(); } catch (_) { /* ignore */ }
+    try { loadMusicTrack(hd); } catch (_) { /* ignore */ }
     if (state.options.music) startMusic();
   }
 
@@ -14376,6 +14394,7 @@
 
   Object.values(SCREENS).forEach((s) => { const img = new Image(); img.src = s.src; });
 
+  hub?.addEventListener("graphicschange", () => syncMusicForScreen(state.screen, true));
   hub?.addEventListener("menuopen", () => {
     stopMusic();
     stopSpeech();

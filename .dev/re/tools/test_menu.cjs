@@ -91,7 +91,7 @@ const puppeteer=require("puppeteer-core"), assert=require("node:assert");
      return {count:paths.size,failed};
    });
    console.log('Media check',result);
-   assert.equal(result.count,231); assert.equal(result.failed.length,0);
+   assert.equal(result.count,233); assert.equal(result.failed.length,0);
  }
  console.log('Errors',errors.slice(0,6));
  assert(!errors.length);

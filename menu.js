@@ -13,11 +13,15 @@
     FAX:"Fax", DOOROPEN:"Door opening", DOORCLSE:"Door closing", FILING:"Filing cabinet",
     FOLDER:"Folder", PAPER:"Paper", TURN:"Page turn", TV:"Television", TILL:"Cash register"
   };
+  const hdTracks = window.USM2HDTracks = [
+    ["HD Remaster · Main theme", "assets/audio/openusm/main.wav"],
+    ["HD Remaster · Chairman’s office", "assets/audio/openusm/chairman.mp3"]
+  ];
   const collections = {
     video: Object.entries({intro:"Introduction",trophy:"Trophy presentation",promotion:"Promotion",
       relegation:"Relegation",sacked:"Sacked"}).map(([id,name])=>[name,"assets/video/"+id+".mp4"]),
     music: ["Main screen","Manager’s office","Chairman’s office","Changing room","Bank","Match day"]
-      .map((name,i)=>[name,"assets/audio/MUSIC"+(i+1)+".WAV"]),
+      .map((name,i)=>[name,"assets/audio/MUSIC"+(i+1)+".WAV"]).concat(hdTracks),
     sound: Object.entries(effects).map(([id,name])=>[name,"assets/audio/"+id+".WAV"])
   };
   group.add(new Option("Sound effects (22)","sound"));
@@ -112,7 +116,9 @@
     for (const button of graphics) {
       button.setAttribute("aria-pressed", String(button.dataset.graphics === mode));
     }
+    if (document.documentElement.dataset.mode === mode) return;
     document.documentElement.dataset.mode = mode;
+    hub.dispatchEvent(new Event("graphicschange"));
     if (mode === "hd" && !get("Pack")) {
       const pack = document.createElement("link");
       pack.id = "hubPack";
