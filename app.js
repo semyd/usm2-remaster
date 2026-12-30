@@ -2533,9 +2533,9 @@
     return cabinetSheet("fileManager","Manager Records",`
       <div class="cab-manager">${cabinetLine("Name",state.managerName)}
         ${cabinetLine("Club Name",currentTeam().name)}
-        ${cabinetLine("Joined Club",1996)}
-        ${cabinetLine("Contract",Math.max(0,4-(state.game.season||1)))}</div>
-      ${cabinetSeasons(currentTeam())}`);
+        ${cabinetLine("Joined Club",Engine.formatDate(state.game.manager.joinedDate))}
+        ${cabinetLine("Contract",state.game.manager.years+" yr · "+money(state.game.manager.salary)+" / yr")}</div>
+      ${cabinetSeasons(currentTeam())}`, '<button data-action="managerAskResign">Resign</button>');
   }
 
   function cabinetMiscView() {
@@ -6306,6 +6306,62 @@
       <button class="dos-panel dos-injuries" data-action="closeModal">${esc(message)}</button></div>`;
   }
 
+  function managerDialog() {
+    const g = state.game, m = g.manager;
+    const {reason, offers} = Engine.managerReview(g);
+    const button = (action,label,id="") =>
+      `<button type="button" data-action="${action}" data-job="${id}">${esc(label)}</button>`;
+    const name = id=>Engine.teamById(id).name;
+    const frame = (title, body, actions) => `<div class="modal-backdrop office-popup">
+      <div class="season-review career-panel" role="dialog" aria-label="${esc(title)}">
+        <header class="dos-heading">${esc(title)}</header>
+        <div class="season-club">${esc(state.managerName)} &nbsp; / &nbsp; ${esc(currentTeam().name)}</div>
+        <div class="career-body">${body}</div><footer>${actions}</footer>
+      </div></div>`;
+    if (state.modal === "resignConfirm") return frame("Resign",
+      "Leave your current club? If no other club offers you a job, you will have to retire.",
+      button("managerCancel","Back")+button("managerResign","Resign"));
+    if (state.modal === "retireConfirm") return frame("Retire",
+      "Decline all offers and end this career?",
+      button("managerCancel","Back")+button("managerRetire","Retire"));
+    if (reason === "retired") return frame("Retirement",
+      "Your managerial career has ended. Your previous manual save is unchanged.",
+      button("managerEnd","Main Menu"));
+    const titles = {expiry:"Your contract has expired", dismissed:"You have been dismissed",
+      resigned:"You have resigned", approach:"You have been approached"};
+    const stay = reason === "approach";
+    const rows = offers.map(o=>{
+      const d = g.seasonSummary?.next.findIndex(ids=>ids.includes(o.teamId)) ?? careerDivision(o.teamId);
+      return `<div class="career-row"><span>${esc(name(o.teamId))}<small>${esc(DIVISION_NAMES[d] || "League")}</small></span>
+        <span>${o.years} years</span><span>${money(o.salary)} / yr</span>
+        ${button("managerAccept",o.renewal?"Renew":"Accept",o.teamId)}</div>`;
+    }).join("");
+    return frame(titles[reason], offers.length ?
+      `<div class="season-status">${stay ? "Choose another club or keep your current contract" : "Choose a contract"}</div>${rows}` :
+      "No club has offered you a contract. You are forced to retire.",
+      (m.status==="active" ? button("managerBack","Back") : "") +
+      (stay ? button("managerStay","Stay at Club") : button(offers.length?"managerDecline":"managerRetire","Retire")));
+  }
+
+  function takeManagerJob(choice) {
+    const old = state.game.teamId;
+    state.game = Engine.decideManager(state.game, choice);
+    if (choice === "retire") {
+      state.modal = "managerReview";
+      renderOverlay();
+      return;
+    }
+    state.teamId = state.game.teamId;
+    state.division = state.resultsComp = DIVISION_CODES[currentTeam().division];
+    state.fixtureClubId = state.cabinetTeamId = state.managerProfileTeamId = null;
+    state.fixtureScroll = state.newsIndex = state.faxIndex = 0;
+    state.resultsPage = state.selectedPlayerId = state.modal = null;
+    state.tool = "";
+    setScreen("manascr");
+    showToast(old!==state.teamId ? "Appointed at "+currentTeam().name :
+      choice==="stay" ? "Season "+state.game.season+" started" : "Manager contract renewed");
+  }
+
   function seasonReview() {
     const game = state.game, summary = Engine.finishLeagues(game);
     const current = currentTeam().division, club = game.teamId;
@@ -6384,6 +6440,7 @@
   }
 
   function modalHtml() {
+    if (["managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return managerDialog();
     if (state.modal==="shop") return shopWindow();
     if (state.modal==="cupBoard") return cupBoard();
     if (state.modal==="seasonReview") return seasonReview();
@@ -9501,6 +9558,9 @@
   });
 
   function renderOverlay() {
+    if (!state.liveMatch && !["start","title"].includes(state.screen) &&
+        state.game?.manager?.status !== "active" && state.game?.manager && state.modal !== "retireConfirm")
+      state.modal = "managerReview";
     stopMatchAnim();
     stopCreditsTimer();
     stopGroundAnim();
@@ -9729,6 +9789,10 @@
     startCarry(player,e);
   });
   function exitCurrentScreen() {
+    if (["managerReview","resignConfirm","retireConfirm"].includes(state.modal)) {
+      overlay.querySelector('[data-action="managerCancel"],[data-action="managerBack"]')?.click();
+      return;
+    }
     if (state.shirtStep) {state.shirtStep=null;renderOverlay();return;}
     if (state.carryId!=null) {stopCarry();renderOverlay();return;}
     if (state.modal==="teamTraining" && state.teamTrainingPrompt) {
@@ -9991,6 +10055,29 @@
     if (!el) return;
     startMusic();
     const action = el.dataset.action;
+    if (action === "managerAskResign") {
+      if (state.liveMatch) return;
+      state.modal = "resignConfirm";
+      renderOverlay(); return;
+    }
+    if (action === "managerCancel" || action === "managerBack") {
+      state.modal = action==="managerBack" ? "seasonReview" :
+        state.modal==="resignConfirm" ? "fileManager" : "managerReview";
+      renderOverlay(); return;
+    }
+    if (action === "managerResign") {
+      Engine.resignManager(state.game);
+      state.modal = "managerReview";
+      renderOverlay(); return;
+    }
+    if (action === "managerDecline") {
+      state.modal = "retireConfirm";
+      renderOverlay(); return;
+    }
+    if (action === "managerEnd") { setScreen("start"); return; }
+    if (action === "managerRetire") { takeManagerJob("retire"); return; }
+    if (action === "managerStay") { takeManagerJob("stay"); return; }
+    if (action === "managerAccept") { takeManagerJob(Number(el.dataset.job)); return; }
     if (state.carryId!=null && !["teamSelSelect","teamSelSwap","teamSelRow"].includes(action)) stopCarry();
     const live = state.liveMatch;
     if (action === "matchDetailsOk") {
@@ -10687,6 +10774,7 @@
         state.teamScroll = 0;
         state.teamId = englishTeams()[0].id;
         state.game = Engine.createGame(state.teamId);
+        state.game.managerName = state.managerName;
       }
       state.startStep = step;
       renderOverlay();
@@ -10708,6 +10796,7 @@
       state.teamId = Number(el.dataset.team);
       state.teamScroll = overlay.querySelector(".dos-teams").scrollTop;
       state.game = Engine.createGame(state.teamId);
+      state.game.managerName = state.managerName;
       state.division = DIVISION_CODES[Number(currentTeam().division) || 0] || "341";
       state.resultsComp = state.division;
       for (const row of overlay.querySelectorAll(".dos-teams button")) {
@@ -10805,6 +10894,7 @@
       } catch { /* Names are optional when browser storage is unavailable. */ }
       state.teamId = currentTeam().id;
       state.game = Engine.createGame(state.teamId);
+      state.game.managerName = state.managerName;
       state.game.rigging=!!state.options.rigging;
       if (state.game && state.game.finances) {
         state.game.finances.balance = Number(state.startCash) || 500000;
@@ -11669,6 +11759,7 @@
       Object.assign(custom.players,players);
       applyCustomData(custom);
       state.game = Engine.createGame(state.teamId);
+      state.game.managerName = state.managerName;
       state.modal = null;
       renderOverlay();
       return;
@@ -12190,6 +12281,7 @@
         if (!original && index<0) {showToast("Select a saved file");return;}
         applyCustomData(original ? null : files[index].data);
         state.game = Engine.createGame(state.teamId);
+        state.game.managerName = state.managerName;
         state.modal = null;
       } else {
         if (original) {showToast("Default is read-only");return;}
@@ -14089,6 +14181,7 @@
     if (action === "enter") {
       state.teamId = DATA.defaultTeam;
       state.game = Engine.createGame(state.teamId);
+      state.game.managerName = state.managerName;
       state.division = DIVISION_CODES[Number(currentTeam().division) || 0] || "341";
       state.resultsComp = state.division;
       state.tool = "";
@@ -14118,6 +14211,7 @@
         state.resultsComp = state.division;
       } else {
         state.game = Engine.createGame(state.teamId);
+        state.game.managerName = state.managerName;
       }
       state.modal = null;
       setScreen("manascr");
@@ -14232,15 +14326,9 @@
         renderOverlay();
         return;
       }
-      state.game = Engine.rolloverSeason(state.game);
-      state.division = state.resultsComp = DIVISION_CODES[currentTeam().division];
-      state.fixtureClubId = null;
-      state.fixtureScroll = 0;
-      state.resultsPage = null;
-      state.modal = null;
-      state.tool = "";
-      setScreen("manascr");
-      showToast(`Season ${state.game.season} started — players aged and developed`);
+      const review = Engine.managerReview(state.game);
+      if (review.reason==="approach" && !review.offers.length) takeManagerJob("stay");
+      else { state.modal = "managerReview"; renderOverlay(); }
     }
   });
 
@@ -14293,6 +14381,7 @@
     if (!sel) return;
     state.teamId = Number(sel.value);
     state.game = Engine.createGame(state.teamId);
+    state.game.managerName = state.managerName;
     state.division = DIVISION_CODES[Number(currentTeam().division) || 0] || "341";
     state.resultsComp = state.division;
     state.tool = "";
@@ -14302,6 +14391,7 @@
   });
 
   toolbar.addEventListener("click", (ev) => {
+    if (["managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return;
     const btn = ev.target.closest("button[data-tool]");
     if (!btn) return;
     const tool = TOOLS[Number(btn.dataset.tool)];

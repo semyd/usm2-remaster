@@ -26,17 +26,15 @@ const assert = require('node:assert/strict');
     };
     const meta=await p.evaluate(()=>{
       const E=window.USM2Engine;
-      let g=E.createGame(0);
+      // Seed 25 gives Altrincham promotion in season one. Exercise renewal at the same time.
+      const g=E.createGame(0,25);
       g.managerName='Career Test';
-      for(let year=1;year<=8;year++) {
-        while(g.currentRound<g.fixtures.length) E.advanceRound(g);
-        const move=g.seasonSummary.moves.find(m=>m.id===g.teamId);
-        if(move) {
-          localStorage.setItem('usm2-hd-save',E.serializeGame(g));
-          return {year,div:move.to};
-        }
-        g=E.rolloverSeason(g);
-      }
+      g.manager.years=1;
+      while(g.currentRound<g.fixtures.length || E.nextCup(g)) E.advanceRound(g);
+      const move=g.seasonSummary.moves.find(m=>m.id===g.teamId);
+      if(!move || move.to>=move.from) throw new Error("Expected promotion");
+      localStorage.setItem('usm2-hd-save',E.serializeGame(g));
+      return {year:g.season,div:move.to};
     });
     assert(meta);
     await load();await tool(3);
@@ -62,6 +60,7 @@ const assert = require('node:assert/strict');
     await esc();assert(await p.$('.season-review'));
     await esc();assert.equal(await p.$('.season-review'),null);
     await tool(21);await action('newSeason');
+    await click('[data-action=managerAccept][data-job="0"]');
     assert.equal(await p.evaluate(()=>document.body.dataset.screen),'manascr');
     await tool(4);await click('.mfc-tab[data-modal=fileClub]');
     await shot('archive');

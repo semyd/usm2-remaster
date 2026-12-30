@@ -3052,6 +3052,7 @@
       history: [],
       season, divisions
     };
+    ensureManager(game);
     initDivisions(game);
     if(season===1) initCups(game);
     return game;
@@ -3073,6 +3074,7 @@
     if (!game.teamState || typeof game.teamState !== "object") game.teamState = {};
     normalizeStaff(game);
     game.season ||= 1;
+    ensureManager(game);
     initDivisions(game);
     if (!game.training || typeof game.training !== "object") game.training = {};
     if (!Array.isArray(game.transferOffers)) game.transferOffers = [];
@@ -3336,15 +3338,150 @@
     return state;
   }
 
+  // Only Arsenal's opening terms are confirmed. Scale other terms by club rating.
+  function managerTerms(teamId) {
+    const rating = clamp(Number(teamById(teamId).ratingA) || 1, 1, 20);
+    return {teamId, years: rating >= 18 ? 5 : rating >= 12 ? 4 : 3,
+      salary: 5000 + rating * 3500};
+  }
+
+  function ensureManager(game) {
+    if (!game.manager) {
+      const terms = managerTerms(game.teamId);
+      // A legacy career past its displayed term gets one final season to review.
+      game.manager = {joined: 1, joinedDate: "1996-08-03", years: Math.max(1, terms.years - game.season + 1),
+        salary: game.managerSalary ?? terms.salary, history: [], status: "active"};
+    }
+    game.managerSalary = game.manager.salary;
+    return game.manager;
+  }
+
+  function managerReview(game) {
+    const manager = ensureManager(game);
+    const end = game.currentRound === game.fixtures.length;
+    const reason = manager.status !== "active" ? manager.status :
+      !end ? "active" : manager.years === 1 ? "expiry" : "approach";
+    const offers = [];
+    if (reason === "active" || reason === "retired") return {reason, offers};
+    const c = game.confidence;
+    const mean = Math.trunc((c.chairmanOpinion+c.staffMorale+c.fanMorale+c.financialStability)/4);
+    const rating = teamById(game.teamId).ratingA || 1;
+    // DOS 0x813b0 uses a club field and four manager bytes. Their browser
+    // substitutes, the renewal cut-off and candidate weights are estimates.
+    const score = Math.min(127, 70 + 3*rating) - 50 + mean;
+    const rng = mulberry32(hashSeed(game.teamId, game.seed ^ 0x813b0 ^ game.currentRound));
+    if (reason === "approach" && (score < 150 || Math.floor(rng()*50) < 20))
+      return {reason, offers};
+    if (reason === "expiry" && c.jobSecurity >= 40)
+      offers.push({...managerTerms(game.teamId), renewal:true});
+    const reputation = Math.floor((mean + c.jobSecurity)/2);
+    if (reputation >= 35) {
+      // Mid-season offers stay in the same division so no scheduled match is skipped.
+      const pool = (end ? game.divisions.flat() : game.leagueIds)
+        .filter(id=>id!==game.teamId && teamById(id).ratingA <= rating + Math.floor((reputation-60)/8)
+          && getSquad(id,0,game).length >= 16)
+        .map(id=>({id,rank:rng()+teamById(id).ratingA/12}))
+        .sort((a,b)=>b.rank-a.rank);
+      for (const {id} of pool.slice(0,reason==="approach" ? 1 : 3))
+        offers.push(managerTerms(id));
+    }
+    return {reason, offers};
+  }
+
+  function resignManager(game) {
+    const manager = ensureManager(game);
+    if (manager.status !== "active") throw new Error("No active contract");
+    manager.status = "resigned";
+    return managerReview(game);
+  }
+
+  function moveManager(game, teamId) {
+    const old = game.teamId;
+    const defaults = createGame(teamId, game.seed, game.season, game.divisions);
+    const clubs = game.clubRecords ||= {};
+    const target = clubs[teamId] || defaults;
+    const former = clubs[old] = {};
+    // The global player registry, league tables, fixtures and cups stay in place.
+    for (const key of ["finances","ground","staff","staffTerms","training","tactics","ticketPrices",
+      "scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","transferHistory","trophies"]) {
+      if (game[key] != null) former[key] = game[key];
+      if (target[key] != null) game[key] = target[key];
+      else delete game[key];
+    }
+    delete clubs[teamId];
+    for (const {id} of game.loans || []) delete game.playerState[id].loan;
+    for (const key of ["loans","bets","rigging","transferOffers","friendlies","news","lastMatch","confidence"]) {
+      if (defaults[key] !== undefined) game[key] = defaults[key];
+      else delete game[key];
+    }
+    const from = divisionOf(game,old), to = divisionOf(game,teamId);
+    if (from !== to) {
+      game.otherLeagues[from] = {fixtures:game.fixtures,currentRound:game.currentRound};
+      const schedule = game.otherLeagues[to];
+      game.fixtures = schedule.fixtures;
+      game.currentRound = schedule.currentRound;
+      game.otherLeagues[to] = null;
+      game.leagueIds = game.divisions[to].slice();
+    }
+    game.teamId = teamId;
+    progressCups(game);
+    game.finances.weeklyWages = Math.round(wageBillFor(game));
+    ensureGame(game);
+  }
+
+  function decideManager(game, choice) {
+    const {reason, offers} = managerReview(game);
+    if (reason === "active" || reason === "retired") throw new Error("No manager decision due");
+    if (choice === "retire") {
+      if (reason === "approach") throw new Error("Active contract");
+      game.manager.status = "retired";
+      game.manager.years = 0;
+      return game;
+    }
+    const stay = reason === "approach" && choice === "stay";
+    const offer = offers.find(o=>o.teamId === choice);
+    if (!stay && !offer) throw new Error("Invalid job offer");
+    const end = game.currentRound === game.fixtures.length;
+    const next = end ? startNextSeason(game) : game;
+    const manager = next.manager;
+    if (stay) {
+      manager.years--;
+      return next;
+    }
+    const old = next.teamId;
+    manager.history.push({teamId:old, season:game.season, reason, next:offer.teamId});
+    if (offer.teamId !== old) {
+      moveManager(next,offer.teamId);
+      manager.joined = next.season;
+      manager.joinedDate = next.fixtures[next.currentRound-1]?.date || next.fixtures[0].date;
+    }
+    manager.status = "active";
+    manager.years = offer.years;
+    manager.salary = next.managerSalary = offer.salary;
+    next.news.unshift({date:next.fixtures[next.currentRound].date,
+      headline:teamById(next.teamId).name + (offer.renewal ? " renew manager contract" : " appoint new manager"),
+      body:offer.years+" years at "+formatMoney(offer.salary)+" per year."});
+    return next;
+  }
+
+  // Headless season simulations stay at the club if it offers a renewal.
+  function rolloverSeason(game) {
+    if (game.currentRound !== game.fixtures.length) throw new Error("The season is still in progress");
+    const {reason} = managerReview(game);
+    return decideManager(game,reason === "approach" ? "stay" : game.teamId);
+  }
+
   // Start a new season while keeping the career's original player state,
   // finances and ground. Builds fresh fixtures/table and applies the
   // full-release end-of-season ageing/development rules.
-  function rolloverSeason(oldGame) {
+  function startNextSeason(oldGame) {
     ensureGame(oldGame);
     const nextSeed = ((Number(oldGame.seed) || 19960817) + 1) >>> 0;
     const summary = finishLeagues(oldGame);
     const copy = value=>JSON.parse(JSON.stringify(value));
     const game = createGame(oldGame.teamId,nextSeed,oldGame.season+1,copy(summary.next));
+    game.manager = copy(oldGame.manager);
+    if (oldGame.clubRecords) game.clubRecords = copy(oldGame.clubRecords);
     game.archive = copy([...oldGame.archive,summary]);
     game.trophies=copy(oldGame.trophies||[]);
     initCups(game,summary);
@@ -4013,6 +4150,7 @@
 
   function computeRound(game) {
     ensureGame(game);
+    if (game.manager.status !== "active") throw new Error("Manager decision required");
     const friendly=game.friendlies.find(f=>!f.score);
     if (friendly) {
       const seed=hashSeed(friendly.round,game.seed)^0x62be;
@@ -4043,6 +4181,7 @@
 
   function applyRound(game, computed) {
     ensureGame(game);
+    if (game.manager.status !== "active") throw new Error("Manager decision required");
     if (!computed || computed.seasonOver) {
       return { seasonOver: true };
     }
@@ -4134,7 +4273,7 @@
         headline = isHome
           ? `${selected.name} beat ${opp.name} ${score}`
           : `${selected.name} win at ${opp.name} ${score}`;
-        body = `${selected.manager} was delighted with the performance at ${isHome ? selected.stadium : opp.stadium}. The result lifts the club up the table.`;
+        body = `${game.managerName || selected.manager} was delighted with the performance at ${isHome ? selected.stadium : opp.stadium}. The result lifts the club up the table.`;
       } else if (selectedOutcome.outcome === "D") {
         headline = `${selected.name} share the spoils with ${opp.name}`;
         body = `It finished ${score} at ${isHome ? selected.stadium : opp.stadium}. There were chances at both ends but neither side could find a winner.`;
@@ -4142,7 +4281,7 @@
         headline = isHome
           ? `${opp.name} take the points at ${selected.stadium}`
           : `${selected.name} go down ${score} at ${opp.name}`;
-        body = `${selected.manager} admitted his side were second best. The squad must respond in the next fixture.`;
+        body = `${game.managerName || selected.manager} admitted his side were second best. The squad must respond in the next fixture.`;
       }
       game.news.unshift({
         date: fixture.date,
@@ -4151,6 +4290,9 @@
       });
     }
     updateBoardConfidence(game, selectedOutcome, selectedMatch, isHome);
+    // Browser estimate. Only a competitive league loss can trigger dismissal.
+    if (selectedOutcome?.outcome === "L" && game.confidence.jobSecurity <= 20)
+      game.manager.status = "dismissed";
     if (game.news.length > 12) game.news.length = 12;
 
     applyPlayerResults(game,results);
@@ -4337,6 +4479,7 @@
   global.USM2Engine = {
     version: VERSION,
     createGame,
+    managerReview, resignManager, decideManager,
     advanceRound,
     computeRound,
     applyRound,

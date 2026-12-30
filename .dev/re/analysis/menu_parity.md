@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [253](build-253.md) | Manager careers | Renewal, outside offers, dismissal, resignation, retirement and promotion |
 | [252](build-252.md) | DOS compatibility checklist | Original screens, executable, saves and browser rules |
 | [251](build-251.md) | HD match animations | Diving saves, interceptions, kick follow-through and celebrations |
 | [250](build-250.md) | Match reports | Pitch, home capacity, saves, Instant penalties and extra-time statistics |

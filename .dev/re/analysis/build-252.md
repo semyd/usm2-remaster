@@ -4,7 +4,7 @@
 
 30 December 2026 · English DOS v1.07 · Original and HD Remaster share the browser engine. This build changes the launcher and documentation and adds a test runner. Save data and gameplay are unchanged.
 
-**Manager contracts are the first priority.** In [cabinetManagerView](../../../app.js#L2532), Joined Club is fixed at 1996 and Contract is calculated as `max(0, 4 − season)`. A three-year countdown therefore reaches zero in season four. Both browser simulations continued through season 20. The [DOS Arsenal capture](market243.md) records five years and £75,000 per year. A manager needs a real contract record before renewals or club changes can work consistently.
+**Updated in [build 253](build-253.md).** The fixed three-year cabinet countdown recorded in build 252 has been replaced by saved manager contracts. Other audit results below refer to build 252.
 
 ## Reading the checklist
 
@@ -13,9 +13,10 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 ## Career, setup and persistence
 
 - [x] Start a single-manager game, advance seasons and reload a career. See [career tests](../tools/test_career.cjs).
-- [ ] **Missing** · Replace the cabinet countdown with the manager's actual start date, salary and remaining term. Check the same record after saving, reloading and changing seasons.
-- [ ] **Missing** · Handle renewal, an approach while employed, acceptance, refusal, changing club and retirement without an offer. Compare each outcome with the [career routine](market243.md) at ELF address `0x813b0`. Keep club finances and squads with their clubs.
-- [ ] **Missing** · Resignation and dismissal. [Board confidence](../../../engine.js#L3462) calculates job security. The Sacked video is available in the library. Neither establishes the dismissal threshold. Capture the board decision separately from contract expiry.
+- [x] [Manager contract](build-253.md) with a joining date, salary, term and save migration.
+- [x] Renew, stay, accept another job or retire. Club records remain with the employer.
+- [x] Resign or face dismissal after a league defeat. [Manager tests](../tools/test_manager.cjs) cover both cases.
+- [ ] **Verify** · Compare board thresholds, candidate selection, salary and mid-season job availability with DOS.
 - [ ] **Missing** · The [manager count selector](../../../app.js#L795) accepts 1–8. Test two distinct managers taking turns, playing each other and resuming at the correct turn.
 - [ ] **Missing** · Multiple named careers. The browser has [one local slot](../../../app.js#L112). DOS file import and export are separate interoperability work. The research reader cannot load a career into the game.
 - [ ] **Missing** · [Editor](../../../app.js#L732) character and nationality fields. Check allowed values, persistence and effects independently.
@@ -26,7 +27,7 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 - [ ] **Partial** · Compare buyer selection, interest, competing bids, timing and loan counts. The browser uses a fax deadline and a two-buyer limit. [Market research](market243.md) documents the DOS squad limits.
 - [ ] **Missing** · Independent recruitment between computer clubs. Compare rosters, wages, available cash and the destination of unlisted players across a transfer period.
 - [ ] **Missing** · Tribunal compensation at zero contract weeks. Capture both sides of the form boundary at 40 and verify fee, destination and ledger entries against `0x2cbd6`.
-- [ ] **Partial** · [Ageing and youth intake](../../../engine.js#L3289) run at season rollover. The browser renews expiring players to preserve a squad of 16. Verify retirement separately from release, youth attributes and long-term squad sizes.
+- [ ] **Partial** · [Ageing and youth intake](../../../engine.js#L3291) run at season rollover. The browser renews expiring players to preserve a squad of 16. Verify retirement separately from release, youth attributes and long-term squad sizes.
 - [x] Select a scout, search for a goalkeeper and assign a watch in DOS. [Browser scouting checks](../tools/test_scouts.cjs) exercise observations.
 - [ ] **Partial** · Compare [scouting](build-231.md) rankings, report timing, accuracy and watch limits over several matches. The initial watch screen has no observations.
 - [ ] **Partial** · Compare training intensity, coaching assignments, injuries, recovery and skill gains using paired weekly saves. Verify [staff](build-229.md) grades, hiring, dismissal and wages.
@@ -66,6 +67,6 @@ Install the [local assets](../../../README.md#local-setup), Python 3 and Node.js
 python3 -B .dev/re/tools/audit_features.py --careers
 ```
 
-Omit `--careers` for the 16 shorter suites. Add `--dos` only in the research workspace with the original executables under `.dev/game`, the full analysis image and the [private save fixtures](market243.md). The runner stops on failure. DOSBox screenshots and the live launcher are separate checks. No original executable, analysis image or save is distributed here.
+Omit `--careers` for the shorter suites. Add `--dos` only in the research workspace with the original executables under `.dev/game`, the full analysis image and the [private save fixtures](market243.md). The runner stops on failure. DOSBox screenshots and the live launcher are separate checks. No original executable, analysis image or save is distributed here.
 
 For each follow-up, record the DOS starting state, input, visible outcome and changed save fields. Add a browser regression case and link the evidence before checking off a missing rule.

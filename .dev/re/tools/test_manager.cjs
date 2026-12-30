@@ -1,0 +1,98 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+global.window = {};
+for (const file of ["assets/data.js","assets/ground_data.js","engine.js"])
+  require(path.resolve(process.argv[2] || ".",file));
+const E=window.USM2Engine;
+const reload=g=>E.deserializeGame(E.serializeGame(g));
+const confidence=(g,value)=>{for(const key in g.confidence) g.confidence[key]=value;};
+const old=E.createGame(0);
+delete old.manager;
+old.season=7;
+old.managerSalary=12345;
+assert.equal(reload(old).manager.years,1);
+assert.equal(reload(old).manager.salary,12345);
+const g=E.createGame(1);
+assert.equal(g.manager.years,5);
+assert.equal(g.manager.salary,75000);
+g.managerName="Morgan";
+while (g.currentRound<g.fixtures.length || E.nextCup(g)) E.advanceRound(g);
+confidence(g,100);
+// Check both sides of the random approach gate without assuming a particular seed.
+const seeds=[...Array(100).keys()];
+const offered=seed=>E.managerReview({...g,seed}).offers.length;
+assert(seeds.some(seed=>!offered(seed)));
+g.seed=seeds.find(offered);
+assert.equal(E.managerReview(g).offers.length,1);
+assert.deepEqual(E.managerReview(g),E.managerReview(reload(g)));
+const stayed=E.decideManager(g,"stay");
+assert.equal(stayed.manager.years,4);
+assert.equal(stayed.teamId,1);
+const approach=E.decideManager(g,E.managerReview(g).offers[0].teamId);
+assert.notEqual(approach.teamId,1);
+assert.equal(approach.manager.history[0].reason,"approach");
+assert.equal(approach.manager.joined,2);
+assert.equal(approach.managerName,"Morgan");
+confidence(g,55);
+assert.equal(E.managerReview(g).offers.length,0);
+g.manager.years=1;
+assert.throws(()=>E.decideManager(g,"stay"),/Invalid/);
+assert.throws(()=>E.decideManager(g,999),/Invalid/);
+const renewed=reload(E.decideManager(g,1));
+assert.equal(renewed.manager.joined,1);
+assert.equal(renewed.manager.years,5);
+assert.equal(renewed.season,2);
+assert.equal(renewed.manager.history[0].reason,"expiry");
+confidence(g,0);
+assert.deepEqual(E.managerReview(g).offers,[]);
+assert.throws(()=>E.rolloverSeason(g),/Invalid/);
+const retired=reload(E.decideManager(g,"retire"));
+assert.equal(retired.manager.status,"retired");
+assert.throws(()=>E.advanceRound(retired),/decision/);
+
+// A league defeat at very low security must stop play even after a reload.
+const lost=E.createGame(2);
+confidence(lost,0);
+const match=E.computeRound(lost);
+const home=match.selectedMatch.homeId===lost.teamId;
+match.selectedMatch.homeGoals=home?0:1;
+match.selectedMatch.awayGoals=home?1:0;
+E.applyRound(lost,match);
+assert.equal(lost.manager.status,"dismissed");
+assert.throws(()=>E.computeRound(reload(lost)),/decision/);
+assert.throws(()=>E.resignManager(lost),/active/);
+
+const mid=E.createGame(1);
+while(mid.currentRound<5) E.advanceRound(mid);
+const round=mid.currentRound;
+const offers=E.resignManager(mid).offers;
+assert(offers.length);
+assert.throws(()=>E.advanceRound(mid),/decision/);
+const next=E.decideManager(reload(mid),offers[0].teamId);
+assert.equal(next.currentRound,round);
+assert.equal(next.teamId,offers[0].teamId);
+assert.equal(next.manager.status,"active");
+assert.deepEqual(next.clubRecords[1].finances,mid.finances);
+assert.deepEqual(next.clubRecords[1].staff,mid.staff);
+assert.deepEqual(next.clubRecords[1].ground,mid.ground);
+assert.deepEqual(next.table,mid.table);
+assert.equal(next.manager.joinedDate,mid.fixtures[round-1].date);
+assert.equal(next.transferOffers.length,0);
+E.advanceRound(next);
+
+// Exercise moving to a different division after promotion and relegation.
+const lower=E.createGame(0);
+while(lower.currentRound<lower.fixtures.length || E.nextCup(lower)) E.advanceRound(lower);
+lower.manager.years=1;
+confidence(lower,100);
+const other=E.managerReview(lower).offers.find(o=>!o.renewal &&
+  !lower.seasonSummary.next.find(ids=>ids.includes(0)).includes(o.teamId));
+assert(other);
+const moved=reload(E.decideManager(lower,other.teamId));
+assert(moved.leagueIds.includes(other.teamId));
+assert.equal(moved.otherLeagues.filter(l=>!l).length,1);
+assert.equal(moved.currentRound,0);
+assert.deepEqual(moved.archive[0],lower.seasonSummary);
+while(moved.currentRound<moved.fixtures.length || E.nextCup(moved)) E.advanceRound(moved);
+assert(moved.seasonSummary);
+console.log("PASS manager contracts, approaches, renewals, transfers, dismissal, resignation, retirement and legacy saves");

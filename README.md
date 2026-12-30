@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 252 · 1996/97 season · English interface**
+**Build 253 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -13,7 +13,7 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 
 ## Feature status
 
-**[DOS compatibility checklist · Build 252](.dev/re/analysis/build-252.md)** tracks original features across both graphics modes. The biggest gap is manager careers. The cabinet shows zero contract years from season four onward, but the career continues without a renewal or a new job.
+**[Manager careers · Build 253](.dev/re/analysis/build-253.md)** adds contract renewals, outside offers, resignation, dismissal and retirement in both graphics modes. See the [DOS compatibility checklist](.dev/re/analysis/build-252.md) for remaining differences.
 
 You can start a single-manager career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
 
@@ -35,6 +35,7 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 | Area | What still differs or needs verification |
 | --- | --- |
+| [Manager careers](.dev/re/analysis/build-253.md) | Contract lengths outside Arsenal, offer selection, board thresholds and salary estimates need DOS comparisons. |
 | Match simulation | Passing, player movement, goalkeeping, tactical effects and penalty conversion use estimated weights. Live and Instant use separate calculations. [Instant penalty highlights](.dev/re/analysis/build-250.md) are estimates. Shootouts show each result without a dedicated kick animation. |
 | Transfers and recruitment | Opening prices and repeat offers use [recovered DOS rules](.dev/re/analysis/market243.md). The fax inbox, three-round deadline, interest probability and two-buyer limit are browser choices. |
 | Training and scouting | Weekly plans, coaching, search and match observations work. Training intensity, skill gains, scout accuracy and observation limits need further comparison. |
@@ -43,7 +44,6 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 ### Still missing
 
-- **Manager career changes** — Job security is displayed. Resignation, renewal, dismissal, outside job offers, changing clubs and forced retirement still need a complete career flow.
 - **Autonomous transfer market** — Computer clubs bid for your players. Full recruitment between computer clubs and out-of-contract tribunals remain open.
 - **Multiple managers and save slots** — The browser supports one active manager and one local career slot. DOS save import and export are unavailable. The research utilities read files separately.
 - **Player editor** — Character and nationality are unavailable in the editor.
@@ -52,7 +52,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 252 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 253 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -71,7 +71,7 @@ The launcher comes from build 252 and the match views from build 248. The HD off
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 252 main menu</summary>
+<summary>View the build 253 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -126,6 +126,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 - **Team Selection** — Right-click a player to pick up their name. Click another player to swap positions. Press **Esc** to cancel.
 - **Sell a player** — Open **Transfers → Sell → List Player**. After a league round, check **Fax Machine** or the selected player's **Offers** button. **Reject Offer** may prompt a higher bid. **Reject Transfer** ends talks with that club. Only **Accept Offer** completes a sale. See [negotiation rules and deadlines](.dev/re/analysis/build-244.md).
 - **Stadium** — Click the pitch to enter the changing room. Click a construction site to check the time remaining.
+- **Manager contract** — Open the filing cabinet and select **Manager** for your contract and **Resign**. Select **Start New Season** to review offers when available.
 - **Resume a career** — Choose either graphics mode, then **Load Old Game** in the same browser profile at the same address.
 
 > [!WARNING]
@@ -138,15 +139,15 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 | [index.html](index.html) and [menu.js](menu.js) | Start screen, media library and changelog |
 | [app.js](app.js) | Screens, mouse controls, match display and browser storage |
 | [hd-match.js](hd-match.js) | HD pitch, players, ball and position map |
-| [engine.js](engine.js) | Match simulation, competitions, players, finances and stadium construction |
+| [engine.js](engine.js) | Manager careers, match simulation, competitions, players, finances and stadium construction |
 | [fonts.js](fonts.js) | Bitmap font rendering |
-| [app.css](app.css) and [menu.css](menu.css) | Game and main menu styles |
+| [app.css](app.css), [career.css](career.css) and [menu.css](menu.css) | Game and main menu styles |
 | [.dev/re/tools/](.dev/re/tools/) | Simulation tests, browser checks and analysis tools |
 | [Development notes](.dev/re/analysis/menu_parity.md) | Comparisons with the DOS game and known differences by build. |
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 16 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 17 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

@@ -1,4 +1,4 @@
-"""Repeat the build 252 checks without changing a browser save."""
+"""Repeat the engine and optional DOS checks without changing a browser save."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -9,7 +9,7 @@ TOOLS = Path(__file__).resolve().parent
 SUITES = (
     "rooms building_rules scouts transfers sales cup_rules extratime_rules "
     "friendly_rules board_rules talk_rules phone_rules live_rules "
-    "possession_rules throwins setpieces match_reports"
+    "possession_rules throwins setpieces match_reports manager"
 ).split()
 EXE_SHA256 = "aa290eb01430c57b01336a5d82c2f1a0bcebf92cd5323ff3fe84a8727c404112"
 # File offsets in the supplied English executable, separate from ELF addresses.
