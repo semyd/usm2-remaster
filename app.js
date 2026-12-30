@@ -5462,6 +5462,7 @@
   }
 
   function resetMatchKickoff(scene, teamWithBall) {
+    scene.contact = null;
     startBoardSequence(scene,teamWithBall);
     for (const p of scene.players) {
       // Keep tactical targets intact while both teams line up in their own half.
@@ -5775,6 +5776,8 @@
     const ball = scene.ball;
     const f = ball.flight;
     if (!f) return;
+    // Retain the completed flight only for the renderer's follow-through.
+    scene.contact = {flight:f,time:scene.simTime};
     ball.flight = null;
     ball.z = 0;
     ball.u = Math.max(0.02, Math.min(0.98, f.toU));
@@ -6191,6 +6194,7 @@
         }
         const set = scene.sprites, SPR = set.SPR;
         const ball = scene.ball;
+        const pose = hd && hd.motion(scene,matchFieldToScreen);
         if (hd && radar) hd.radar(radar,scene,kits);
         const bs = matchFieldToScreen(ball.u, ball.v);
         // Draw players + ball in depth order so nearer players overlap farther ones.
@@ -6205,7 +6209,7 @@
         items.sort((a, b) => hd && a.kind !== b.kind ? (a.kind === "b" ? 1 : -1) : a.y - b.y);
         for (const it of items) {
           if (it.kind === "b") {
-            if (hd) hd.ball(ctx,it.x,it.y,bs.y);
+            if (hd) hd.ball(ctx,it.x,it.y,bs.y,pose);
             else if (SPR && set.ballReady) {
               const bw = SPR.ball.w, bh = SPR.ball.h;
               const s = 1.35;
@@ -6220,7 +6224,7 @@
             const p = it.p;
             const depthScale = 2.15 + p.v * 1.15;
             const loopFrame = p.moving ? (Math.floor(p.animClock) % 5 + 5) % 5 : 0;
-            if (hd) hd.player(ctx,p,it.x,it.y,depthScale,kits[p.team]);
+            if (hd) hd.player(ctx,p,it.x,it.y,depthScale,kits[p.team],pose);
             else drawSprite(p, it.x, it.y, p.facing, loopFrame, depthScale);
           }
         }

@@ -170,12 +170,77 @@
     if(pitch.nextSibling!==canvas) canvas.before(pitch);
   }
 
-  function player(c,p,x,y,scale,kit) {
+  function ease(t) {
+    t=Math.min(1,Math.max(0,t));
+    return t*t*(3-2*t);
+  }
+  // Sample the scene clock, never wall time. A paused or replayed frame
+  // therefore keeps its pose even when the graphics mode is changed.
+  function motion(scene,project) {
+    const current=scene.ball.flight;
+    const f=current || scene.contact?.flight;
+    if (!f) return null;
+    const age=current ? f.t-f.dur : scene.simTime-scene.contact.time;
+    const towards=f.team===0?1:-1;
+    if (f.kind==="pass" && f.recorded && f.targetPlayer && f.targetPlayer.team!==f.team) {
+      if (age>.23 || (!current && scene.ball.owner!==f.targetPlayer)) return null;
+      const slide=age<0?ease(1+age/.20):1-ease(age/.23);
+      const side=f.fromU<f.toU?-1:1;
+      const at=project(f.targetPlayer.u,f.targetPlayer.v);
+      const scale=2.15+f.targetPlayer.v*1.15;
+      return {interceptor:f.targetPlayer,slide,side,
+        ball:{x:at.x+side*16*scale,y:at.y-3*scale,blend:slide}};
+    }
+    if (f.kind!=="goal" && f.kind!=="save" && f.kind!=="wide") return null;
+    const goal=f.kind==="goal";
+    const saved=f.kind==="save";
+    const celebrating=goal && scene.holdAction==="kickoff" && scene.holdTimer>0;
+    if (!current && !celebrating && !(saved && age<.52)) return null;
+    const progress=current?f.t/f.dur:1;
+    const kick=current?1-ease(f.t/.29):0;
+    const keeper=scene.players.find(p=>p.team!==f.team &&
+      (f.keeperId!=null?p.playerId===f.keeperId:p.role==="GK"));
+    const dive=keeper && (goal || saved) ? ease((progress-.32)/.68)*(1-ease((age-.06)/.43)):0;
+    const side=f.toV<.5?-1:1;
+    const pose={shooter:f.targetPlayer,kick,keeper,dive,side,towards,
+      celebration:celebrating?1-scene.holdTimer/.95:0,team:f.team};
+    if (current && !goal && !saved) return pose;
+    // The scene's approximate target can lie outside the HD posts.
+    // For a scored shot carry the drawn ball through the mouth of the net.
+    if (goal) {
+      const v=.5+side*Math.min(.044,Math.abs(f.toV-.5));
+      const net=project(f.team===0?1:0,v);
+      const blend=ease(progress);
+      pose.ball={x:net.x+towards*19,y:net.y-12,blend};
+    } else if (keeper && dive>0) {
+      const at=project(keeper.u,keeper.v);
+      const scale=2.15+keeper.v*1.15;
+      const glove=divePoint(towards,side,dive);
+      pose.ball={x:at.x+glove[0]*scale,y:at.y+glove[1]*scale,blend:ease((progress-.62)/.38)*dive};
+    }
+    return pose;
+  }
+
+  function divePoint(towards,side,dive) {
+    return [towards*(side>0?21:15)*dive,-18+(side*11+1)*dive];
+  }
+  const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+
+  function player(c,p,x,y,scale,kit,pose) {
+    const dive=pose?.keeper===p?pose.dive:0;
+    const slide=pose?.interceptor===p?pose.slide:0;
+    const kick=pose?.shooter===p?pose.kick:0;
+    const scoring=pose?.team===p.team && p.role!=="GK" && pose.celebration>0;
+    const scorer=scoring && pose.shooter===p;
+    const time=scoring?pose.celebration:0;
+    const cheer=scoring?ease(time/.23)*(1-ease((time-.7)/.3))*(scorer?1:.75):0;
+    const jump=scorer?Math.max(0,1-((time-.4)/.31)**2)*8:0;
     const keeper=p.role==="GK";
     const shirt=keeper?(p.team?"#a655e2":"#29c8d8"):kit[0];
     const shorts=keeper||p.team?"#192333":"#faf7e9";
     const skin=["#ad643e","#f0b185","#864c33","#e2a076","#bf7750"][p.n%5];
-    const angle=p.facing*Math.PI/4,dx=Math.sin(angle),dy=-Math.cos(angle);
+    const angle=cheer?Math.PI:slide?pose.side*Math.PI/2:p.facing*Math.PI/4;
+    const dx=Math.sin(angle),dy=-Math.cos(angle);
     const phase=p.animClock*tau/5;
     const stride=p.moving?Math.sin(phase):0;
     const bounce=p.moving?1.8*Math.abs(Math.cos(phase)):0;
@@ -185,6 +250,15 @@
     c.lineCap="round";
     oval(c,"#06171045",4,0,10,2.1);
     oval(c,"#05170f36",9,2,12,1.7);
+    c.translate(0,-jump);
+    const tilt=dive?pose.towards*(1.15+.42*pose.side)*dive:0;
+    const drop=dive?(9+pose.side*5)*dive:0;
+    if (dive) {
+      // Pivot at the hips and tuck the trailing leg as the keeper lands.
+      c.translate(0,-16+drop);
+      c.rotate(tilt);
+      c.translate(0,16);
+    }
     function point(side,lateral,height,along=0) {
       return [side*lateral*dy+dx*along, -height+(along*dy-side*lateral*dx)*.36];
     }
@@ -193,23 +267,48 @@
       line(c,color,w,...points);
     }
     const front=dx>=0?-1:1;
-    const hip=16+bounce;
+    const hip=16+bounce-10*slide;
     for(const side of [-front,front]){
       const swing=(p.moving?stride:.29)*side;
-      const foot=point(side,2.6,1+(p.moving?Math.max(0,-swing)*5:0),swing*8);
-      const knee=point(side,2.2,hip*.53+Math.max(0,swing)*3,swing*4+1.6);
+      let foot=point(side,2.6,1+(p.moving?Math.max(0,-swing)*5:0),swing*8);
+      let knee=point(side,2.2,hip*.53+Math.max(0,swing)*3,swing*4+1.6);
+      if (slide) {
+        const reach=side===front?16:6;
+        foot=mix(foot,[pose.side*reach,-1],slide);
+        knee=mix(knee,[pose.side*8,side===front?-4:-10],slide);
+      }
+      if (kick && side===front) {
+        foot=mix(foot,[pose.towards*14,-10],kick);
+        knee=mix(knee,[pose.towards*7,-12],kick);
+      }
+      if (dive && side!==front) foot=mix(foot,[-pose.towards*6,-4],dive);
       const thigh=point(side,2,hip);
       limb(skin,3.2,thigh,knee);
       limb(shirt,3,knee,foot);
       line(c,kit[1],1,knee,[knee[0],knee[1]+1]);
       limb("#161c25",2.3,foot,[foot[0]+dx*2.7,foot[1]+dy*1.1]);
-      limb(shorts,4.6,thigh,point(side,2.1,hip-4,swing*2));
+      limb(shorts,4.6,thigh,mix(thigh,knee,.48));
     }
     const lean=p.moving?2.8:.6;
     function arm(side){
       const swing=-stride*side;
-      const elbow=point(side,5.3,hip+4,lean+swing*5);
-      const wrist=point(side,5.9,hip+(p.moving?3+swing*3:-.2),lean+swing*5+(p.moving?4:1));
+      let elbow=point(side,5.3,hip+4,lean+swing*5);
+      let wrist=point(side,5.9,hip+(p.moving?3+swing*3:-.2),lean+swing*5+(p.moving?4:1));
+      if (cheer) {
+        elbow=mix(elbow,[side*7,-hip-12],cheer);
+        wrist=mix(wrist,[side*10,-hip-18-Math.sin(time*tau*2+side)],cheer);
+      }
+      if (slide) wrist=mix(wrist,[-pose.side*8,side===front?-2:-10],slide);
+      if (dive) {
+        const [gx,gy]=divePoint(pose.towards,pose.side,dive);
+        // Transform the catch point back into the rotated torso frame.
+        const angle=-tilt;
+        const h=gy+16-drop;
+        const hand=[gx*Math.cos(angle)-h*Math.sin(angle)+side*2,
+          gx*Math.sin(angle)+h*Math.cos(angle)-16];
+        wrist=mix(wrist,hand,ease(dive*2));
+        elbow=mix(elbow,mix([side*8,-23],hand,.5),dive);
+      }
       limb(keeper?shirt:skin,2.4,elbow,wrist);
       limb(shirt,3.5,point(side,3.5,hip+9,lean),elbow);
       if(keeper) oval(c,"white",...wrist,1.7,1.6);
@@ -233,7 +332,13 @@
     c.restore();
   }
 
-  function ball(c,x,y,groundY) {
+  function ball(c,x,y,groundY,pose) {
+    if (pose?.ball) {
+      const target=pose.ball;
+      x+=(target.x-x)*target.blend;
+      y+=(target.y-y)*target.blend;
+      groundY+=(target.y+12-groundY)*target.blend;
+    }
     c.save();
     oval(c,"#0a1e1566",x+5,groundY+5,13,5);
     c.translate(x,y);
@@ -267,5 +372,5 @@
     oval(c,"#fff",10+420*scene.ball.u,10+240*scene.ball.v,6,6);
     c.strokeStyle="#111";c.stroke();
   }
-  window.USM2HDMatch={mount,player,ball,radar};
+  window.USM2HDMatch={mount,player,ball,radar,motion};
 })();
