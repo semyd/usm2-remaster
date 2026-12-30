@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 251 · 1996/97 season · English interface**
+**Build 252 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[DOS compatibility checklist · Build 252](.dev/re/analysis/build-252.md)** tracks original features across both graphics modes. The biggest gap is manager careers. The cabinet shows zero contract years from season four onward, but the career continues without a renewal or a new job.
 
 You can start a single-manager career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
 
@@ -41,15 +43,16 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 ### Still missing
 
-- **Manager career changes** — Job security is displayed. Dismissal, outside job offers, changing clubs and forced retirement still need a complete career flow.
+- **Manager career changes** — Job security is displayed. Resignation, renewal, dismissal, outside job offers, changing clubs and forced retirement still need a complete career flow.
 - **Autonomous transfer market** — Computer clubs bid for your players. Full recruitment between computer clubs and out-of-contract tribunals remain open.
 - **Multiple managers and save slots** — The browser supports one active manager and one local career slot. DOS save import and export are unavailable. The research utilities read files separately.
+- **Player editor** — Character and nationality are unavailable in the editor.
 
 The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behind these assessments. [Navigation coverage](.dev/re/analysis/build-232.md) counts observed actions and does not measure overall completion.
 
 ## Screenshots
 
-The launcher comes from build 251 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 252 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -68,7 +71,7 @@ The launcher comes from build 251 and the match views from build 248. The HD off
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 251 main menu</summary>
+<summary>View the build 252 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -142,6 +145,8 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 | [Development notes](.dev/re/analysis/menu_parity.md) | Comparisons with the DOS game and known differences by build. |
 
 ## Running tests
+
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 16 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 
