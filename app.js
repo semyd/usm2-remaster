@@ -2202,7 +2202,7 @@
   function findScoutReport(scout, d) {
     const team = currentTeam();
     const pos = ["GK","DF","MF","AT"][d.position];
-    const pool = DATA.players.filter(p => {
+    const pool = DATA.players.concat(state.game.newPlayers||[]).filter(p => {
       const st=state.game.playerState[p.id];
       if (p.club === team.id || p.club < 0 || p.club > 113 || st?.leftClub || st?.loan || playerFilterPos(p) !== pos) return false;
       if (!d.divisions[careerDivision(p.club)]) return false;
@@ -2321,7 +2321,8 @@
         ${button("Reject Offer","reject")}${button("Reject Transfer","end")}
       </div>
       <div class="sale-hint">${bid.final ? "Final bid. Rejection ends negotiations." :
-        "Reject Offer may bring a higher bid."}<br>Reject Transfer ends talks with this club.</div>
+        "Reject Offer may bring a higher bid."}<br>${game.playerState[player.id]?.contractWeeks===0 ?
+          "Out of contract. Reject Transfer may force a tribunal sale." : "Reject Transfer ends talks with this club."}</div>
     </div>`;
   }
 
@@ -2583,14 +2584,16 @@
         `<button class="dos-arrow" data-action="cabGroup" data-dir="-1" aria-label="Previous division">◀</button>
         <button class="dos-arrow" data-action="cabGroup" data-dir="1" aria-label="Next division">▶</button>${exit}`);
     }
-    const transfers = own ? (game.transferHistory||[]) : [];
+    const transfers = own ? (game.transferHistory||[]) :
+      (game.marketHistory||[]).concat(game.transferHistory||[]).filter(tr=>tr.fromId===team.id || tr.toId===team.id);
     if (view === "history") {
       const rows = transfers.map(tr=>{
-        const player = DATA.players.find(p=>p.id===tr.playerId);
+        const player = findPlayerAny(tr.playerId);
         const description = String(tr.text || tr.description || "");
-        const sold = description.includes("sold to");
+        const sold = tr.fromId!=null ? tr.fromId===team.id : description.includes("sold to");
         const label = player ? player.surname+", "+player.first : description;
-        const detail = description.slice(description.indexOf(sold?"sold to":"signed from")).replace(/^(sold to|signed from) /,"");
+        const detail = tr.fromId!=null ? (Engine.teamById(sold?tr.toId:tr.fromId)?.name||"Free")+" "+money(tr.fee) :
+          description.replace(/^.*?(sold to|signed from) /,"");
         return `<div><span>${esc(label)}</span><span>${player?ageOf(player):""}</span><span>${sold?"":esc(detail)}</span><span>${sold?esc(detail):""}</span></div>`;
       }).join("");
       return popup("cab-transfers","Transfer History",`<div class="cab-tr-list"><div><span>Player</span><span>Age</span><span>Bought</span><span>Sold</span></div>${rows}</div>`);
@@ -3248,7 +3251,7 @@
   function transferPage() {
     const t = currentTeam();
     const filter = state.transferFilter || defaultTransferFilter();
-    const pool = (DATA.players || [])
+    const pool = DATA.players.concat(state.game.newPlayers||[])
       .filter((p) => p.club >= 0 && p.club <= 113 && p.club !== t.id && !state.game.playerState[p.id]?.leftClub && !state.game.playerState[p.id]?.loan)
       .map((p) => ({ p, club: Engine.teamById(p.club), avr: avg(p.attrs) }))
       .filter((x) => x.club && x.avr > 0)
@@ -3597,12 +3600,16 @@
     if (page===316) return list("Playoff",message("Fixtures will appear here"));
     if (page===430 || page===431) return list(page===430?"England International Squad":"England Under 21 Squad",message("No Squad Has Been Selected Yet."));
     if (page===440) {
-      const history=(game.transferHistory||[]).filter(tr=>tr.fromId!=null || tr.fee!=null || / sold to | signed from /.test(tr.text||""));
+      const current=tr=>tr.round===game.currentRound && tr.season===game.season;
+      const recent=(game.transferHistory||[]).filter(tr=>
+        (current(tr) || (tr.round==null && tr.date===game.fixtures[game.currentRound]?.date)) &&
+        (tr.fromId!=null || tr.fee!=null || / sold to | signed from /.test(tr.text||"")));
+      const history=recent.concat((game.marketHistory||[]).filter(current));
       const index=state.tvIndex||0;
       const rows=history.slice(index*20,index*20+20).map(tr=>{
-        const player=findPlayerAny(tr.playerId);
+        const player=findPlayerAny(tr.newId ?? tr.playerId) || findPlayerAny(tr.playerId);
         const info=tr.fromId==null?esc(tr.text):cells([player?.surname||"----",team(tr.fromId)||"Free",team(tr.toId)||"----",money(tr.fee)]);
-        return `<button class="serra-line" data-action="tvTransferDetail" data-player="${tr.playerId}">${info}</button>`;
+        return `<button class="serra-line" data-action="tvTransferDetail" data-player="${player?.id ?? tr.playerId}">${info}</button>`;
       }).join("");
       return list("Transfer This Week",heading(["Player","From","To","Cost"])+rows,"moves",pager(index,Math.max(1,Math.ceil(history.length/20))));
     }
@@ -4477,7 +4484,7 @@
     const evs = (m.events || []).filter((e) => e.minute <= minute).slice(-9).reverse();
     if (!evs.length) return `<li class="live-event live-kickoff"><span>0'</span>Kick-off — the teams are underway.</li>`;
     return evs.map((e) => {
-      const clickable = e.playerId != null && (DATA.players || []).some((p) => Number(p.id) === Number(e.playerId));
+      const clickable = e.playerId != null && !!findPlayerAny(e.playerId);
       return `<li class="live-event ev-${esc(e.type)}${clickable ? " live-event-clickable" : ""}"${clickable ? ` data-action="liveHighlightPlayer" data-player="${e.playerId}" title="Open player detail"` : ""}><span>${e.minute}'</span><strong>${esc(String(e.type).toUpperCase())}</strong> ${esc(e.text)}</li>`;
     }).join("");
   }
@@ -7387,7 +7394,7 @@
     }
     if (state.modal === "loanList") {
       const t = currentTeam();
-      const pool = (DATA.players || [])
+      const pool = DATA.players.concat(state.game.newPlayers||[])
         .filter((p) => p.club >= 0 && p.club <= 113 && p.club !== t.id && !state.game.playerState[p.id]?.leftClub && !state.game.playerState[p.id]?.loan)
         .map((p) => ({ p, club: Engine.teamById(p.club), avr: avg(p.attrs) }))
         .filter((x) => x.club && x.avr > 0)
@@ -7437,7 +7444,7 @@
         </div>`;
     }
     if (state.modal === "loanEnquiryClassic") {
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(state.loanEnquiryId));
+      const p = findPlayerAny(Number(state.loanEnquiryId));
       if (!p) return "";
       const club = Engine.teamById(p.club);
       const st = (state.game.playerState || {})[p.id] || {};
@@ -8343,7 +8350,7 @@
     }
     if (state.modal === "transferOffer") {
       const offer = state.transferOffer || {};
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(offer.playerId ?? state.transferSelected));
+      const p = findPlayerAny(Number(offer.playerId ?? state.transferSelected));
       if (!p) {
         return `<div class="modal-backdrop offer-backdrop"><div class="offer-classic"><div class="offer-head">Give your offer</div><div class="offer-body">No player selected.</div><div class="offer-footer"><button type="button" class="offer-btn" data-action="transferOfferCancel">Cancel</button></div></div></div>`;
       }
@@ -10633,7 +10640,7 @@
     }
     if (action === "finalStatsPlayer" || action === "matchStatsPlayer") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.modal = "playerDetailClassic";
@@ -11005,7 +11012,7 @@
     }
     if (action === "liveRatingPlayer") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.playerDetailFromLiveReports = true;
@@ -11016,7 +11023,7 @@
     }
     if (action === "overviewPlayer") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.modal = "playerDetailClassic";
@@ -11092,7 +11099,7 @@
     }
     if (action === "trainingPlayerDetail") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.modal = "playerDetailClassic";
@@ -12001,7 +12008,7 @@
       }
       const result=Engine.replyToOffer(state.game,id,choice);
       if (result.ok) {
-        if (choice==="accept") state.faxIndex=0;
+        if (choice==="accept" || result.tribunal) state.faxIndex=0;
         if (!officeFaxes().length) closeCurrentModal();
         else renderOverlay();
         renderToolbar();
@@ -12120,7 +12127,7 @@
       return;
     }
     if (action === "loanListView") {
-      const p = (DATA.players || []).find((x) => x.id === state.loanListSelected);
+      const p = findPlayerAny(state.loanListSelected);
       if (!p) {
         showToast("Select a player first");
         return;
@@ -12133,7 +12140,7 @@
       return;
     }
     if (action === "loanListEnquire" || action === "loanListApproach") {
-      const p = (DATA.players || []).find((x) => x.id === state.loanListSelected);
+      const p = findPlayerAny(state.loanListSelected);
       if (!p) {
         showToast("Select a player first");
         return;
@@ -12154,7 +12161,7 @@
     }
     if (action === "loanEnquiryViewPlayer") {
       const id = Number(state.loanEnquiryId) || 0;
-      if (!(DATA.players || []).some((x) => Number(x.id) === id)) return;
+      if (!findPlayerAny(id)) return;
       state.playerDetailId = id;
       state.playerDetailReturnModal = "loanEnquiryClassic";
       state.modal = "playerDetailClassic";
@@ -13251,7 +13258,7 @@
     }
     if (action === "fitnessPlayer") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.playerDetailReturnModal = "physioSquadClassic";
@@ -13261,7 +13268,7 @@
     }
     if (action === "liveHighlightPlayer") {
       const id = Number(el.dataset.player) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === id);
+      const p = findPlayerAny(id);
       if (!p) return;
       state.playerDetailId = id;
       state.playerDetailReturnModal = "liveHighlights";
@@ -13280,7 +13287,7 @@
       const reports = state.scoutReports || [];
       const idx = Math.max(0, Math.min(reports.length - 1, Number(state.scoutReportIndex) || 0));
       const rep = reports[idx];
-      const p = rep ? (DATA.players || []).find((x) => Number(x.id) === Number(rep.playerId)) : null;
+      const p = rep ? findPlayerAny(rep.playerId) : null;
       if (!p) {
         showToast("No player available for this report");
         return;
@@ -13296,7 +13303,7 @@
       const reports = state.scoutReports || [];
       const idx = Math.max(0, Math.min(reports.length - 1, Number(state.scoutReportIndex) || 0));
       const rep = reports[idx];
-      const p = rep ? (DATA.players || []).find((x) => Number(x.id) === Number(rep.playerId)) : null;
+      const p = rep ? findPlayerAny(rep.playerId) : null;
       if (!p) {
         showToast("No player available for this report");
         return;
@@ -13345,7 +13352,7 @@
     if (action === "scoutApproach") {
       const reports = state.scoutReports || [];
       const rep = reports[Math.max(0, Math.min(reports.length - 1, Number(state.scoutSelected) || 0))];
-      const p = rep ? (DATA.players || []).find((x) => Number(x.id) === Number(rep.playerId)) : null;
+      const p = rep ? findPlayerAny(rep.playerId) : null;
       if (!p) { showToast("Run New Search to create a scout report first"); return; }
       state.transferSelected = p.id;
       const fee = playerValue(p);
@@ -13492,7 +13499,7 @@
     }
     if (action === "transferView") {
       if (state.transferSelected == null) return;
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(state.transferSelected));
+      const p = findPlayerAny(Number(state.transferSelected));
       if (!p) { showToast("Select a player row first"); return; }
       state.playerDetailId = p.id;
       state.modal = "playerDetailClassic";
@@ -13507,7 +13514,7 @@
         state.transferOfferReturnModal="playerDetailClassic";
       }
       if (state.transferSelected == null) return;
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(state.transferSelected));
+      const p = findPlayerAny(Number(state.transferSelected));
       if (!p) { showToast("Select a player row first"); return; }
       const club = Engine.teamById(p.club);
       if (club) {
@@ -13539,7 +13546,7 @@
       const offer = state.transferOffer;
       const key = el.dataset.key;
       const delta = Number(el.dataset.delta) || 0;
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(offer.playerId ?? state.transferSelected));
+      const p = findPlayerAny(Number(offer.playerId ?? state.transferSelected));
       const fee = p ? playerValue(p) : 20000000;
       const limits = {
         contract: [1, 5],
@@ -13577,7 +13584,7 @@
     }
     if (action === "transferOfferOk") {
       const offer = state.transferOffer || {};
-      const p = (DATA.players || []).find((x) => Number(x.id) === Number(offer.playerId ?? state.transferSelected));
+      const p = findPlayerAny(Number(offer.playerId ?? state.transferSelected));
       if (!p) { state.modal = null; renderOverlay(); return; }
       const club = Engine.teamById(p.club);
       const result = Engine.signPlayer(state.game, p.id, offer.clubFee, offer);
@@ -14164,7 +14171,7 @@
       return;
     }
     if (action === "approachPlayer") {
-      const p = (DATA.players || []).find((x) => x.id === Number(el.dataset.player));
+      const p = findPlayerAny(Number(el.dataset.player));
       const club = p ? Engine.teamById(p.club) : null;
       if (p && club) {
         const fee = playerValue(p);

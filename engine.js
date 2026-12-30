@@ -615,7 +615,7 @@
     }
     if (game && Array.isArray(game.newPlayers)) {
       const found = game.newPlayers.find((p) => Number(p.id) === numeric);
-      if (found) return found;
+      if (found) return game.playerState?.[numeric]?.loan ? {...found,club:game.teamId} : found;
     }
     return null;
   }
@@ -3424,6 +3424,12 @@
       game.leagueIds = game.divisions[to].slice();
     }
     game.teamId = teamId;
+    if (game.marketBalances?.[teamId]) {
+      const net = game.marketBalances[teamId];
+      game.finances.balance += net;
+      game.finances.transferBudget += net;
+      delete game.marketBalances[teamId];
+    }
     progressCups(game);
     game.finances.weeklyWages = Math.round(wageBillFor(game));
     ensureGame(game);
@@ -3481,6 +3487,7 @@
     const copy = value=>JSON.parse(JSON.stringify(value));
     const game = createGame(oldGame.teamId,nextSeed,oldGame.season+1,copy(summary.next));
     game.manager = copy(oldGame.manager);
+    game.marketBalances = copy(oldGame.marketBalances || {});
     if (oldGame.clubRecords) game.clubRecords = copy(oldGame.clubRecords);
     game.archive = copy([...oldGame.archive,summary]);
     game.trophies=copy(oldGame.trophies||[]);
@@ -3728,6 +3735,89 @@
     return raw;
   }
 
+  // English DOS 0x2cbc8..0x2cd7b. The decision uses the original valuation,
+  // not the negotiated fee. Only Reject Transfer enters this branch.
+  function tribunalFee(value, state, rng) {
+    if (state.contractWeeks !== 0 || rng.int(100) >= (state.form < 40 ? 80 : 50)) return 0;
+    return roundSignificant(truncDiv(value,100)*(60+rng.int(20)),3);
+  }
+
+  // Unmanaged clubs have no weekly accounts. Keep their net transfer cash
+  // separately until the manager takes charge and opens their books.
+  function cpuFunds(game,id) {
+    const budget = game.clubRecords?.[id]?.finances.transferBudget ??
+      350000 + (teamById(id).ratingA || 10)*45000;
+    return budget + (game.marketBalances?.[id] || 0);
+  }
+
+  function cpuPayment(game,id,amount) {
+    if (!game.divisions.some(ids=>ids.includes(id))) return;
+    const balances = game.marketBalances ||= {};
+    balances[id] = (balances[id] || 0) + amount;
+  }
+
+  function processCpuTransfers(game) {
+    const ids = game.divisions.flat().filter(id=>id!==game.teamId);
+    const rng = createOriginalRng(hashSeed(game.currentRound,game.seed ^ 0x2b8a0));
+    // Estimated activity and target selection. Keep the stream independent
+    // of human offers, training and the match simulation.
+    for (let attempt=0;attempt<3;attempt++) {
+      if (rng.int(10)>=4 || ids.length<2) continue;
+      const buyer = ids[rng.int(ids.length)];
+      const squad = getSquad(buyer,0,game);
+      if (squad.length>=26) continue;
+      const limit = Math.min(cpuFunds(game,buyer),buyerLimit(game,teamById(buyer)));
+      if (!(limit>0)) continue;
+      const roles = [0,0,0,0];
+      for (const p of squad) roles[evaluatePlayer(p,game).roleIndex]++;
+      const need = roles.map((count,i)=>count/[2,7,7,4][i]);
+      const target = need.indexOf(Math.min(...need));
+      const candidates = [];
+      for (let search=0;search<4;search++) {
+        const seller = ids[rng.int(ids.length)];
+        if (seller===buyer) continue;
+        const available = getSquad(seller,0,game);
+        if (available.length<=16) continue;
+        const p = available[rng.int(available.length)];
+        const st = game.playerState[p.id];
+        if (st?.loan || st?.injuredWeeks || st?.movedSeason===game.season) continue;
+        const ev = evaluatePlayer(p,game);
+        if (!ev.valuation || ev.valuation>truncDiv(limit,100)*115) continue;
+        const score = ev.rating + (ev.roleIndex===target ? 30 : 0) + (st?.listed ? 10 : 0);
+        candidates.push({p,ev,score});
+      }
+      if (!candidates.length) continue;
+      const {p,ev} = candidates.sort((a,b)=>b.score-a.score)[0];
+      const st = game.playerState[p.id];
+      const fee = roundSignificant(openingBid(ev.valuation,st.listingTicks||0,rng),3);
+      if (!fee || fee>limit) continue;
+      const moved = transferToCpu(game,p,buyer,ev.wageDemand,rng);
+      for (const job of Object.values(game.scouting || {})) {
+        if (job?.playerId!==p.id) continue;
+        job.playerId=moved.player.id;
+        job.clubName=teamById(buyer).name;
+        job.division=["Prem","Div1","Div2","Div3","Conf"][divisionOf(game,buyer)];
+      }
+      cpuPayment(game,p.club,fee);
+      cpuPayment(game,buyer,-fee);
+      const log = game.marketHistory ||= [];
+      log.unshift({date:game.lastMatch?.date || game.fixtures[game.currentRound-1].date,
+        season:game.season,round:game.currentRound,fromId:p.club,toId:buyer,
+        playerId:moved.player.id,previousId:p.id,fee});
+      if (log.length>100) log.length=100;
+    }
+  }
+
+  function transferToCpu(game,p,buyer,wage,rng) {
+    const moved = movePlayer(game,p,buyer);
+    delete moved.state.appearanceFee;
+    delete moved.state.insured;
+    moved.state.movedSeason = game.season;
+    moved.state.listingTicks = 0;
+    setContract(game,moved.state,wage,1+rng.int(3));
+    return moved;
+  }
+
   function processTransferMarket(game, rng) {
     const squad = getSquad(game.teamId, 0, game);
     for (const p of squad) {
@@ -3800,7 +3890,8 @@
   function replyToOffer(game,id,action) {
     const bid=game.transferOffers.find(o=>o.id===id);
     if (!bid || bid.expires<=game.currentRound) return {ok:false,error:"Offer expired"};
-    if (action==="end") {
+    if (action==="end" && (game.playerState[bid.playerId]?.contractWeeks!==0 ||
+        permanentSquadSize(game)<=16 || getSquad(bid.buyerId,0,game).length>=30)) {
       game.transferOffers=game.transferOffers.filter(o=>o.id!==id);
       return {ok:true,message:"Negotiations ended"};
     }
@@ -3828,14 +3919,16 @@
       bid.final=bid.attempts===RETRY_LIMITS.length;
       return {ok:true,message:buyer.name+" now offer "+formatMoney(bid.fee)};
     }
-    if (action!=="accept") return {ok:false,error:"Invalid offer action"};
-
-    const fee=bid.fee;
+    if (action!=="accept" && action!=="end") return {ok:false,error:"Invalid offer action"};
+    const tribunal = action==="end";
+    const fee = tribunal ? tribunalFee(bid.value ?? evaluatePlayer(p,game).valuation,st,rng) : bid.fee;
+    if (!fee) {
+      game.transferOffers=game.transferOffers.filter(o=>o.id!==id);
+      return {ok:true,message:"Negotiations ended"};
+    }
     setTransferListed(game,p.id,false);
-    const moved=movePlayer(game,p,buyer.id);
-    delete moved.state.appearanceFee;
-    delete moved.state.insured;
-    setContract(game,moved.state,st.wage || evaluatePlayer(p,game).wageDemand,1+rng.int(3));
+    const moved=transferToCpu(game,p,buyer.id,st.wage || evaluatePlayer(p,game).wageDemand,rng);
+    cpuPayment(game,buyer.id,-fee);
     if (game.tactics.lineup?.includes(p.id)) {
       const replacement=getSquad(game.teamId,0,game).find(x=>{
         const state=game.playerState[x.id];
@@ -3853,9 +3946,9 @@
     game.finances.balance+=fee;
     game.finances.transferBudget+=fee;
     recordTransaction(game,"transferFees",fee);
-    const message=`${p.first} ${p.surname} sold to ${buyer.name} for ${formatMoney(fee)}`;
-    dealNews(game,p,message,{fromId:game.teamId,toId:buyer.id,fee});
-    return {ok:true,message,player:moved.player,fee};
+    const message=(tribunal?"Tribunal: ":"")+`${p.first} ${p.surname} sold to ${buyer.name} for ${formatMoney(fee)}`;
+    dealNews(game,p,message,{fromId:game.teamId,toId:buyer.id,fee,tribunal,newId:moved.player.id});
+    return {ok:true,message,player:moved.player,fee,tribunal};
   }
 
   // Keep the original data immutable and use the same roster model for both directions.
@@ -3943,7 +4036,7 @@
 
   function dealNews(game,p,text,terms={}) {
     const date = game.fixtures[game.currentRound]?.date || game.lastMatch?.date || "";
-    game.transferHistory.unshift({date,playerId:p.id,text,...terms});
+    game.transferHistory.unshift({date,season:game.season,round:game.currentRound,playerId:p.id,text,...terms});
     game.news.unshift({date,headline:p.surname+" · Contract news",body:text});
     game.finances.weeklyWages = wageBillFor(game);
   }
@@ -3979,7 +4072,7 @@
 
   function borrowPlayer(game,id,rounds) {
     ensureGame(game);
-    const p = PLAYER_BY_ID.get(Number(id));
+    const p = playerById(id,game);
     const error = unavailable(game,p);
     if (error) return {ok:false,error};
     if (![4,8,12].includes(rounds) || game.currentRound>=game.fixtures.length)
@@ -4143,6 +4236,7 @@
     setContract(game,st,wages,contract);
     if (games) st.appearanceFee = {remaining:games,extra};
     chargeTransfer(game,fee,signingFee);
+    cpuPayment(game,p.club,fee);
     dealNews(game,copy,p.surname+" signed from "+(teamById(p.club)?.name || "free agency")+" for "+formatMoney(fee)+" plus "+formatMoney(signingFee)+" signing fee",
       {contract,wages,signingFee,fee,games,extra,fromId:p.club,toId:game.teamId});
     return {ok:true,fee,signingFee,player:copy};
@@ -4330,9 +4424,15 @@
     });
     for (const p of getSquad(game.teamId,0,game)) {
       const st = game.playerState[p.id];
-      if (st?.contractRounds != null && st.contractWeeks>0) {
+      if (st && !st.loan && st.contractWeeks>0) {
+        st.contractRounds ??= 0;
         st.contractWeeks--;
         st.contractRounds++;
+        if (!st.contractWeeks) {
+          setTransferListed(game,p.id,true);
+          game.news.unshift({date:fixture.date,headline:p.surname+" is out of contract",
+            body:"Renew before rejecting a transfer to avoid a tribunal."});
+        }
       }
     }
     game.currentRound++;
@@ -4342,6 +4442,7 @@
     const developed = applyYouthDevelopment(game, devRng);
     applyTrainingDevelopment(game, devRng);
     processTransferMarket(game, devRng);
+    processCpuTransfers(game);
     progressLoans(game);
     if (developed.length) {
       game.news.unshift({
@@ -4543,7 +4644,7 @@
     rolloverSeason,
     boardConfidenceMetrics,
     getBoardConfidence,
-    setTransferListed, replyToOffer, openingBid, revisedBid,
+    tribunalFee, setTransferListed, replyToOffer, openingBid, revisedBid,
     pendingCupDates, boardDeals, signBoards, signPlayer, borrowPlayer, renewContract, wageBillFor,
     roundSignificant,
     PLAYER_EVAL,

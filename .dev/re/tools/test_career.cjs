@@ -71,6 +71,7 @@ function checkCups(game){
     assert.equal(eliminated.size,{fa:113,lc:91,ue:31,cw:31,ec:7}[cup.key]);
   }
 }
+let successors=0;
 let game=E.createGame(club), games=0, size=0, last='', changes=0, playoffs=0;
 assert.throws(()=>E.rolloverSeason(game),/progress/);
 game.scouting={[game.staff.scouts[0]]:{playerId:47,watch:'1-0'}};
@@ -134,6 +135,20 @@ for(let season=1;season<=n;season++){
   size=Math.max(size,E.serializeGame(game).length);
   assert(size<5000000);
   if(season===1){game.finances.balance=0;game.finances.transferBudget=0;game.finances.loanMonths=0;}
+  // This is a fixed-club endurance test. Check refusal before simulating a
+  // successor in the test fixture only, keeping every club record intact.
+  const review=E.managerReview(game);
+  if(review.reason==="expiry" && !review.offers.some(o=>o.renewal)){
+    assert.throws(()=>E.rolloverSeason(game),/Invalid job offer/);
+    const retired=E.decideManager(reload(game),"retire");
+    assert.equal(retired.manager.status,"retired");
+    assert.throws(()=>E.advanceRound(retired),/decision/);
+    const successor=E.createGame(club);
+    game.manager={...successor.manager,joined:season+1,years:successor.manager.years+1};
+    game.confidence=successor.confidence;
+    game.managerName="Successor "+(++successors);
+    console.log("Contract not renewed after season",season);
+  }
   const next=reload(E.rolloverSeason(game));
   for(const m of sum.moves)assert.equal(E.divisionOf(next,m.id),m.to);
   for(const key of ['scouting','sponsors','ticketPrices','managerName','ground','staff','training','confidence','transferHistory'])assert.deepEqual(next[key],game[key],key);
@@ -146,4 +161,4 @@ for(let season=1;season<=n;season++){
   console.log('Season',season,game.fixtures[0].date.slice(0,10),'division',own,'position',sum.standings[own].find(r=>r.id===club).position,'next division',to);
   game=next;
 }
-console.log({club,seasons:n,matches:games,playoffs,divisionChanges:changes,maxSaveSize:size,cupGames,replays,extraTime,penalties});
+console.log({club,seasons:n,successors,matches:games,playoffs,divisionChanges:changes,maxSaveSize:size,cupGames,replays,extraTime,penalties});

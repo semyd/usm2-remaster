@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [254](build-254.md) | CPU transfers and tribunals | Squad changes, fee settlement, fax warning and SERRATEXT page 440 |
 | [253](build-253.md) | Manager careers | Renewal, outside offers, dismissal, resignation, retirement and promotion |
 | [252](build-252.md) | DOS compatibility checklist | Original screens, executable, saves and browser rules |
 | [251](build-251.md) | HD match animations | Diving saves, interceptions, kick follow-through and celebrations |

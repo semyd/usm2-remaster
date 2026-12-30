@@ -26,8 +26,8 @@ const assert = require('node:assert/strict');
     };
     const meta=await p.evaluate(()=>{
       const E=window.USM2Engine;
-      // Seed 25 gives Altrincham promotion in season one. Exercise renewal at the same time.
-      const g=E.createGame(0,25);
+      // Seed 6 gives Altrincham promotion in season one. Exercise renewal at the same time.
+      const g=E.createGame(0,6);
       g.managerName='Career Test';
       g.manager.years=1;
       while(g.currentRound<g.fixtures.length || E.nextCup(g)) E.advanceRound(g);

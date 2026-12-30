@@ -25,8 +25,9 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 
 - [x] List, inspect, accept, reject an offer and end negotiations. [Build 244](build-244.md) supersedes the earlier counteroffer screen. [Sales tests](../tools/test_sales.cjs) cover the browser rules.
 - [ ] **Partial** · Compare buyer selection, interest, competing bids, timing and loan counts. The browser uses a fax deadline and a two-buyer limit. [Market research](market243.md) documents the DOS squad limits.
-- [ ] **Missing** · Independent recruitment between computer clubs. Compare rosters, wages, available cash and the destination of unlisted players across a transfer period.
-- [ ] **Missing** · Tribunal compensation at zero contract weeks. Capture both sides of the form boundary at 40 and verify fee, destination and ledger entries against `0x2cbd6`.
+- [x] [Build 254](build-254.md) adds recruitment between computer clubs, budget tracking and SERRATEXT page 440.
+- [x] At zero contract weeks the browser applies the tribunal branch to Reject Transfer. Tests cover both sides of the form boundary at 40.
+- [ ] **Verify** · Compare recruitment rates and the full tribunal outcome against paired original DOS saves.
 - [ ] **Partial** · [Ageing and youth intake](../../../engine.js#L3291) run at season rollover. The browser renews expiring players to preserve a squad of 16. Verify retirement separately from release, youth attributes and long-term squad sizes.
 - [x] Select a scout, search for a goalkeeper and assign a watch in DOS. [Browser scouting checks](../tools/test_scouts.cjs) exercise observations.
 - [ ] **Partial** · Compare [scouting](build-231.md) rankings, report timing, accuracy and watch limits over several matches. The initial watch screen has no observations.
