@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 255 · 1996/97 season · English interface**
+**Build 256 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -13,9 +13,11 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 
 ## Feature status
 
+**[Build 256](.dev/re/analysis/build-256.md)** adds local multiplayer for two to eight managers. Pick different clubs, prepare your teams and use **Play Match** to pass the controls. Save between turns and resume in Original or HD.
+
 **[Build 255](.dev/re/analysis/build-255.md)** adds coach assignments, camp costs, matchday ticket sales, staff payroll and eight named browser saves. See the [DOS compatibility checklist](.dev/re/analysis/build-252.md) for remaining differences.
 
-You can start a single-manager career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
+You can start a solo or shared career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
 
 ### Fully implemented browser workflows
 
@@ -35,6 +37,7 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 | Area | What still differs or needs verification |
 | --- | --- |
+| [Local multiplayer](.dev/re/analysis/build-256.md) | The last manager due controls the live match. Other games resolve automatically. Human clubs cannot trade players, arrange loans or book friendlies with each other. DOS turn order still needs verification. |
 | [Manager careers](.dev/re/analysis/build-253.md) | Contract lengths outside Arsenal, offer selection, board thresholds and salary estimates need DOS comparisons. |
 | Match simulation | Passing, player movement, goalkeeping, tactical effects and penalty conversion use estimated weights. Live and Instant use separate calculations. [Instant penalty highlights](.dev/re/analysis/build-250.md) are estimates. Shootouts show each result without a dedicated kick animation. |
 | [Transfers and tribunals](.dev/re/analysis/build-254.md) | CPU recruitment frequency and target selection are estimates. Opening prices and repeat offers use [recovered DOS rules](.dev/re/analysis/market243.md). The fax inbox, three-round deadline, interest probability and two-buyer limit are browser choices. |
@@ -44,14 +47,13 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 ### Still missing
 
-- **Multiple managers** — Only one manager controls a club in the current career.
 - **DOS saves** — The browser cannot import or export DOS save files.
 
 The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behind these assessments. [Navigation coverage](.dev/re/analysis/build-232.md) counts observed actions and does not measure overall completion.
 
 ## Screenshots
 
-The launcher comes from build 255 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 256 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -70,7 +72,14 @@ The launcher comes from build 255 and the match views from build 248. The HD off
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 255 main menu</summary>
+<summary>View a local multiplayer handoff</summary>
+
+![Passing the controls to Aston Villa](docs/screenshots/local-turn.png)
+
+</details>
+
+<details>
+<summary>View the build 256 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -147,7 +156,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 19 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 20 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

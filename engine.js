@@ -272,10 +272,23 @@
     return Math.round((350 + coach.ability * 16) * mult / 10) * 10;
   }
 
+  function otherStaff(game) {
+    return new Set(Object.values(game.local?.clubs || {}).flatMap(c=>Object.values(c.staff).flat()));
+  }
+
+  function separateStaff(game) {
+    const used=otherStaff(game);
+    for (const [role,key] of Object.entries(STAFF_KEYS)) {
+      const current=game.staff[key];
+      const pool=COACHES.filter(c=>c.role===role && !used.has(c.id) && !current.includes(c.id));
+      game.staff[key]=current.map(id=>used.has(id) ? pool.shift()?.id : id).filter(id=>id!=null);
+    }
+  }
+
   function availableStaff(game, role) {
     if (!game) return [];
     const staff = normalizeStaff(game);
-    const used = new Set([...staff.physios, ...staff.scouts, ...staff.coaches]);
+    const used = new Set([...staff.physios, ...staff.scouts, ...staff.coaches, ...otherStaff(game)]);
     return COACHES.filter((c) => (!role || c.role === role) && !used.has(c.id));
   }
 
@@ -284,7 +297,7 @@
     if (!game || !coach) return { ok: false, reason: "Unknown staff member" };
     const staff = normalizeStaff(game);
     const key = STAFF_KEYS[coach.role];
-    const used = new Set([...staff.physios, ...staff.scouts, ...staff.coaches]);
+    const used = new Set([...staff.physios, ...staff.scouts, ...staff.coaches, ...otherStaff(game)]);
     if (used.has(coach.id)) return { ok: false, reason: "Already on the staff" };
     if (staff[key].length >= STAFF_LIMITS[coach.role]) {
       return { ok: false, reason: `All ${coach.role} positions are filled` };
@@ -590,6 +603,7 @@
 
   function getSquad(teamId, limit, game) {
     teamId = Number(teamId);
+    if (game?.local?.clubs[teamId] && teamId!==game.teamId) game=localView(game,teamId);
     if (SQUAD_CACHE.has(teamId)) {
       const cached = SQUAD_CACHE.get(teamId);
       const list = game ? cached.concat((game.newPlayers || []).filter(p => p.club === teamId),
@@ -615,11 +629,11 @@
     const numeric = Number(id);
     if (PLAYER_BY_ID.has(numeric)) {
       const p = PLAYER_BY_ID.get(numeric);
-      return game?.playerState?.[numeric]?.loan ? {...p,club:game.teamId} : p;
+      return game?.playerState?.[numeric]?.loan ? {...p,club:game.playerState[numeric].loan.club ?? game.teamId} : p;
     }
     if (game && Array.isArray(game.newPlayers)) {
       const found = game.newPlayers.find((p) => Number(p.id) === numeric);
-      if (found) return game.playerState?.[numeric]?.loan ? {...found,club:game.teamId} : found;
+      if (found) return game.playerState?.[numeric]?.loan ? {...found,club:game.playerState[numeric].loan.club ?? game.teamId} : found;
     }
     return null;
   }
@@ -751,6 +765,7 @@
 
   function getLineup(game, teamId) {
     teamId = Number(teamId);
+    if (game?.local?.clubs[teamId] && teamId!==game.teamId) game=localView(game,teamId);
     if (game && teamId === game.teamId && game.tactics && Array.isArray(game.tactics.lineup)) {
       const players = game.tactics.lineup.map((id) => playerById(id, game)).filter((p) => {
         if (!p) return false;
@@ -860,6 +875,7 @@
   }
 
   function teamPower(teamId, game) {
+    if (game?.local?.clubs[teamId] && teamId!==game.teamId) game=localView(game,teamId);
     const t = TEAM_BY_ID.get(teamId) || DATA.teams[0];
     const squad = getLineup(game, teamId);
     const formation = game && Number(teamId) === game.teamId && game.tactics
@@ -951,6 +967,7 @@
     // terms from the four line totals, then the 110% home advantage, the
     // 1100 cap with excess transferred to the opponent, and division by 221.
     const formationFor = (teamId) => {
+      if (game.local?.clubs[teamId]) return formationDef(game.local.clubs[teamId].tactics.formation);
       if (game && Number(teamId) === game.teamId && game.tactics) return formationDef(game.tactics.formation);
       return formationDef(DEFAULT_FORMATION);
     };
@@ -2013,7 +2030,8 @@
       const m=own?selected:simulateMatch(home,away,rng,game);
       const score=decideCupTie(pair,m,mode,rng);
       observePlayers(game,m,fixture,score);
-      if(own) Object.assign(m,score);
+      if(own || game.local) Object.assign(m,score);
+      peerCup(game,m,cup,fixture,own);
       if(mode==="group") applyResult(cup.table,home,away,score.homeGoals,score.awayGoals);
       else if(score.winner!=null) cup.through.push(score.winner);
       else returns.push(mode==="first" ?
@@ -2033,6 +2051,8 @@
     if(cup.through.length===1) {
       cup.winner=cup.through[0];
       cup.runnerUp=pairs[0].home===cup.winner?pairs[0].away:pairs[0].home;
+      const other=game.local?.clubs[cup.winner];
+      if(other) other.trophies.push({season:game.season,title:cup.name,key:cup.key});
       if(cup.winner===game.teamId) game.trophies.push({season:game.season,title:cup.name,key:cup.key});
       return;
     }
@@ -2042,14 +2062,14 @@
   }
 
   function nextCup(game) {
-    const deadline=game.fixtures[game.currentRound]?.date;
+    const deadline=earliestLeague(game);
     return (game.cups||[]).filter(c=>c.next && (!deadline || c.next.date<deadline))
       .sort((a,b)=>a.next.date.localeCompare(b.next.date))[0];
   }
 
   function progressCups(game) {
     for(let cup=nextCup(game);cup;cup=nextCup(game)) {
-      if(cup.next.pairs.some(p=>p.home===game.teamId || p.away===game.teamId)) break;
+      if(cup.next.pairs.some(p=>managed(game,p.home) || managed(game,p.away))) break;
       playCupRound(game,cup);
     }
   }
@@ -2076,6 +2096,13 @@
       throw new Error("Cup fixture is no longer pending");
     const {date,competition,round}=cup.next;
     playCupRound(game,cup,m);
+    postCup(game,m,cup,computed.fixture,false);
+    if (game.local) game.local.ready=[];
+    progressCups(game);
+    return {seasonOver:false,date,round,results:[m],selectedMatch:game.lastMatch};
+  }
+
+  function postCup(game,m,cup,{date,competition,round},counted) {
     const bet=settlePhone(game,m,date);
     const isHome=m.homeId===game.teamId, fin=game.finances;
     const {attendance,receipts:gateReceipts}=isHome ? homeGate(game,"Cup") : {attendance:0,receipts:0};
@@ -2093,7 +2120,7 @@
     const result=outcomeFor(m,game.teamId);
     if(m.winner!=null) result.outcome=m.winner===game.teamId?"W":"L";
     updateBoardConfidence(game,result,m,isHome);
-    applyPlayerResults(game,[m],cup.key);
+    if (!counted) applyPlayerResults(game,[m],cup.key);
     game.lastMatch={...m,bet,date,competition,round,isHome,winBonusPaid,gateReceipts,attendance,outcome:result.outcome,
       scoreline:result.scoreline,livePlayed:!!m.live,cupKey:cup.key};
     const verdict=m.winner!=null ? teamById(m.winner).name+(cup.winner!=null?" win the "+cup.name+".":" advance.") :
@@ -2101,8 +2128,6 @@
     game.news.unshift({date,headline:m.homeName+" "+cupScore(m)+" "+m.awayName,
       body:competition+". "+verdict,cupResult:{homeId:m.homeId,awayId:m.awayId,homeGoals:m.homeGoals,awayGoals:m.awayGoals}});
     game.news=game.news.slice(0,12);
-    progressCups(game);
-    return {seasonOver:false,date,round,results:[m],selectedMatch:game.lastMatch};
   }
 
 
@@ -2118,15 +2143,154 @@
       while (league.fixtures[league.currentRound]?.date <= date) {
         const fixture = league.fixtures[league.currentRound++];
         const rng = createOriginalRng(hashSeed(division+200,game.seed ^ fixture.round));
+        const full=[];
         fixture.results = fixture.pairs.map(({home,away})=>{
           const match=simulateMatch(home,away,rng,game);
+          if(game.local) full.push(match);
           observePlayers(game,match,fixture);
           const {homeGoals,awayGoals}=match;
           applyResult(game.table,home,away,homeGoals,awayGoals);
           return {homeId:home,awayId:away,homeGoals,awayGoals};
         });
+        if (game.local) {
+          const played=full.filter(m=>managed(game,m.homeId)||managed(game,m.awayId));
+          if (played.length) {
+            applyPlayerResults(game,played,false,division);
+            peerLeague(game,fixture,full);
+          }
+        }
       }
     });
+  }
+
+  // A local career stores the competition and player registry once. Only
+  // the active club occupies the usual top-level UI fields.
+  const WORLD = new Set(["version","seed","season","table","divisions","otherLeagues","fixtures",
+    "currentRound","leagueIds","archive","seasonSummary","cups","playerState","newPlayers","teamState",
+    "marketHistory","marketBalances","clubRecords","local","saveName","customData"]);
+
+  function clubFields(game) {
+    return Object.fromEntries(Object.entries(game).filter(([key])=>!WORLD.has(key)));
+  }
+
+  function localCareer(entries,seed) {
+    if (!Array.isArray(entries) || entries.length<2 || entries.length>8 ||
+        entries.some(e=>!Number.isInteger(e.teamId) || e.teamId<0 || e.teamId>113) ||
+        new Set(entries.map(e=>e.teamId)).size!==entries.length) throw new Error("Choose different English clubs");
+    const games=entries.map(e=>{
+      const g=createGame(e.teamId,seed);
+      g.managerName=e.name;
+      if (Number.isFinite(e.cash)) g.finances.balance=e.cash;
+      g.rigging=!!e.rigging;
+      return g;
+    });
+    const main=games[0];
+    main.local={order:entries.map(e=>e.teamId),clubs:{},ready:[],decisions:{}};
+    for (const other of games.slice(1)) main.local.clubs[other.teamId]=clubFields(other);
+    for (const id of main.local.order) separateStaff(switchManager(main,id));
+    switchManager(main,entries[0].teamId);
+    return main;
+  }
+
+  function managed(game,id) {
+    return id===game.teamId || !!game.local?.order.includes(id);
+  }
+
+  function localView(game,id) {
+    if (game.teamId===id) return game;
+    const profile=game.local.clubs[id];
+    if (!profile) throw new Error("Unknown manager");
+    const div=divisionOf(game,id),schedule=divisionSchedule(game,div);
+    const view={...profile};
+    for (const key of WORLD) if (key in game) view[key]=game[key];
+    view.fixtures=schedule.fixtures;
+    view.currentRound=schedule.currentRound;
+    view.leagueIds=game.divisions[div].slice();
+    return view;
+  }
+
+  function switchManager(game,id) {
+    if (id===game.teamId) return game;
+    const view=localView(game,id);
+    const from=divisionOf(game,game.teamId),to=divisionOf(game,id);
+    const clubs=game.local.clubs;
+    clubs[game.teamId]=clubFields(game);
+    delete clubs[id];
+    if (from!==to) {
+      game.otherLeagues[from]={fixtures:game.fixtures,currentRound:game.currentRound};
+      game.otherLeagues[to]=null;
+    }
+    for (const key of Object.keys(game)) if (!WORLD.has(key)) delete game[key];
+    Object.assign(game,view);
+    return ensureGame(game);
+  }
+
+  function earliestLeague(game) {
+    if (!game.local) return game.fixtures[game.currentRound]?.date;
+    return game.local.order.map(id=>{
+      const l=divisionSchedule(game,divisionOf(game,id));
+      return l.fixtures[l.currentRound]?.date;
+    }).filter(Boolean).sort()[0];
+  }
+
+  function localTurn(game) {
+    const local=game.local;
+    if (!local) return false;
+    const active=game.teamId;
+    const pending=local.order.find(id=>localView(game,id).manager.status!=="active");
+    if (pending!=null && !game.local.decisions[pending]) {
+      switchManager(game,pending);
+      return true;
+    }
+    const friendly=local.order.find(id=>localView(game,id).friendlies.some(f=>!f.score));
+    if (friendly!=null) {
+      switchManager(game,friendly);
+      return active!==friendly;
+    }
+    progressCups(game);
+    const cup=nextCup(game);
+    const date=earliestLeague(game);
+    if (!cup && !date) return false;
+    const due=local.order.filter(id=>{
+      if (cup) return cup.next.pairs.some(p=>p.home===id || p.away===id);
+      const l=divisionSchedule(game,divisionOf(game,id));
+      return l.fixtures[l.currentRound]?.date===date;
+    });
+    if (due.includes(active) && !local.ready.includes(active)) local.ready.push(active);
+    // Continue clockwise from the previous manager, including after reload.
+    const start=local.order.indexOf(active)+1;
+    const rotation=local.order.slice(start).concat(local.order.slice(0,start));
+    const next=rotation.find(id=>due.includes(id) && !local.ready.includes(id))
+      ?? (due.includes(active) ? active : due.at(-1));
+    if (next===active) return false;
+    switchManager(game,next);
+    return true;
+  }
+
+  function peerLeague(game,fixture,results) {
+    if (!game.local) return;
+    for (const id of game.local.order) {
+      if (id===game.teamId) continue;
+      const match=results.find(m=>m.homeId===id || m.awayId===id);
+      if (!match) continue;
+      const peer=localView(game,id);
+      peer.currentRound=fixture.round-1;
+      for (const m of results) observePlayers(peer,m,fixture);
+      postClubWeek(peer,fixture,results,match,true);
+      game.local.clubs[id]=clubFields(peer);
+    }
+  }
+
+  function peerCup(game,m,cup,fixture,own) {
+    if (!game.local) return;
+    let counted=own;
+    for (const id of [m.homeId,m.awayId]) {
+      if (!game.local.clubs[id]) continue;
+      const peer=localView(game,id);
+      postCup(peer,m,cup,fixture,counted);
+      counted=true;
+      game.local.clubs[id]=clubFields(peer);
+    }
   }
 
   function initDivisions(game) {
@@ -2212,9 +2376,12 @@
       records:["fa","lc"].includes(c.key)?Object.fromEntries(game.divisions.flat().map(id=>[id,cupRecord(c,id)])):null
     }));
     game.seasonSummary = {season:game.season,standings,playoffs,moves,next,cups};
-    if(standings.some(rows=>rows[0].id===game.teamId)) {
-      game.trophies ||= [];
-      game.trophies.push({season:game.season,title:"League Champions",key:"league"});
+    for (const rows of standings) {
+      const id=rows[0].id;
+      if (!managed(game,id)) continue;
+      const winner=id===game.teamId ? game : game.local.clubs[id];
+      winner.trophies ||= [];
+      winner.trophies.push({season:game.season,title:"League Champions",key:"league"});
     }
     return game.seasonSummary;
   }
@@ -3141,7 +3308,7 @@
 
   // Limit friendlies to the gap before the next competitive match.
   function friendlyDate(game, opponentId) {
-    if (!teamById(opponentId) || opponentId===game.teamId) return null;
+    if (!teamById(opponentId) || managed(game,opponentId)) return null;
     const official=nextCup(game)?.next || game.fixtures[game.currentRound];
     if (!official) return null;
     const queued=game.friendlies.filter(f=>!f.score);
@@ -3258,10 +3425,10 @@
   // at 99. The clone stores the increments as per-player state boosts so the
   // change feeds straight back into roleRatingFor/teamPower.
   // The DOS automatic development pass is for unmanaged English clubs.
-  function applyYouthDevelopment(game,rng) {
-    if (![12,24,36].includes(game.currentRound)) return;
+  function applyYouthDevelopment(game,rng,round=game.currentRound) {
+    if (![12,24,36].includes(round)) return;
     const clubs=new Set(game.divisions.flat());
-    clubs.delete(game.teamId);
+    for (const id of game.local?.order || [game.teamId]) clubs.delete(id);
     for (const p of DATA.players.concat(game.newPlayers || [])) {
       const st=game.playerState[p.id];
       if (!clubs.has(p.club) || st?.leftClub || st?.loan || playerAge(p,game)>=33) continue;
@@ -3374,7 +3541,7 @@
     if (reputation >= 35) {
       // Mid-season offers stay in the same division so no scheduled match is skipped.
       const pool = (end ? game.divisions.flat() : game.leagueIds)
-        .filter(id=>id!==game.teamId && teamById(id).ratingA <= rating + Math.floor((reputation-60)/8)
+        .filter(id=>!managed(game,id) && !Object.values(game.local?.decisions||{}).some(o=>o?.teamId===id) && teamById(id).ratingA <= rating + Math.floor((reputation-60)/8)
           && getSquad(id,0,game).length >= 16)
         .map(id=>({id,rank:rng()+teamById(id).ratingA/12}))
         .sort((a,b)=>b.rank-a.rank);
@@ -3419,6 +3586,11 @@
       game.otherLeagues[to] = null;
       game.leagueIds = game.divisions[to].slice();
     }
+    if (game.local) {
+      separateStaff(game);
+      game.local.order[game.local.order.indexOf(old)]=teamId;
+      game.local.ready=game.local.ready.filter(id=>id!==old);
+    }
     game.teamId = teamId;
     if (game.marketBalances?.[teamId]) {
       const net = game.marketBalances[teamId];
@@ -3436,6 +3608,19 @@
     if (reason === "active" || reason === "retired") throw new Error("No manager decision due");
     if (choice === "retire") {
       if (reason === "approach") throw new Error("Active contract");
+      if (game.local) {
+        const {local,teamId}=game;
+        for (const {id} of game.loans || []) delete game.playerState[id].loan;
+        local.order=local.order.filter(id=>id!==teamId);
+        local.ready=local.ready.filter(id=>id!==teamId);
+        const pending=local.order.find(id=>!local.decisions[id]);
+        switchManager(game,pending ?? local.order[0]);
+        (game.clubRecords ||= {})[teamId]=local.clubs[teamId];
+        delete local.clubs[teamId];
+        if (pending==null) return startLocalSeason(game);
+        if (local.order.length===1) delete game.local;
+        return game;
+      }
       game.manager.status = "retired";
       game.manager.years = 0;
       return game;
@@ -3444,14 +3629,43 @@
     const offer = offers.find(o=>o.teamId === choice);
     if (!stay && !offer) throw new Error("Invalid job offer");
     const end = game.currentRound === game.fixtures.length;
-    const next = end ? startNextSeason(game) : game;
+    if (end && game.local) {
+      const {order,decisions}=game.local;
+      decisions[game.teamId]={teamId:offer?.teamId ?? game.teamId,offer,reason};
+      const pending=order.find(id=>!decisions[id]);
+      return pending==null ? startLocalSeason(game) : switchManager(game,pending);
+    }
+    return acceptPosition(end ? startNextSeason(game) : game,offer,reason,game.season);
+  }
+
+  function startLocalSeason(previous) {
+    const {order,decisions}=previous.local;
+    const game=startNextSeason(previous);
+    game.local={order:order.slice(),clubs:{},ready:[],decisions:{}};
+    for (const id of order) {
+      if (id===game.teamId) continue;
+      const club=createGame(id,game.seed,game.season,game.divisions);
+      carryClub(club,localView(previous,id));
+      club.finances.weeklyWages=Math.round(wageBillFor({...club,playerState:game.playerState,newPlayers:game.newPlayers}));
+      game.local.clubs[id]=clubFields(club);
+    }
+    for (const id of order) {
+      switchManager(game,id);
+      const {offer,reason}=decisions[id];
+      acceptPosition(game,offer,reason,previous.season);
+    }
+    if (order.length===1) delete game.local;
+    return game;
+  }
+
+  function acceptPosition(next,offer,reason,season) {
     const manager = next.manager;
-    if (stay) {
+    if (!offer) {
       manager.years--;
       return next;
     }
     const old = next.teamId;
-    manager.history.push({teamId:old, season:game.season, reason, next:offer.teamId});
+    manager.history.push({teamId:old, season, reason, next:offer.teamId});
     if (offer.teamId !== old) {
       moveManager(next,offer.teamId);
       manager.joined = next.season;
@@ -3473,33 +3687,16 @@
     return decideManager(game,reason === "approach" ? "stay" : game.teamId);
   }
 
-  // Start a new season while keeping the career's original player state,
-  // finances and ground. Builds fresh fixtures/table and applies the
-  // full-release end-of-season ageing/development rules.
-  function startNextSeason(oldGame) {
-    ensureGame(oldGame);
-    const nextSeed = ((Number(oldGame.seed) || 19960817) + 1) >>> 0;
-    const summary = finishLeagues(oldGame);
+  function carryClub(game,oldGame) {
     const copy = value=>JSON.parse(JSON.stringify(value));
-    const game = createGame(oldGame.teamId,nextSeed,oldGame.season+1,copy(summary.next));
     game.manager = copy(oldGame.manager);
-    game.marketBalances = copy(oldGame.marketBalances || {});
-    if (oldGame.clubRecords) game.clubRecords = copy(oldGame.clubRecords);
-    game.archive = copy([...oldGame.archive,summary]);
     game.trophies=copy(oldGame.trophies||[]);
-    initCups(game,summary);
     for (const key of ["coachAssignments","shirtOffer","rigging","managerName","customData","ticketPrices","scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","managerSalary"]) {
       if (oldGame[key]!=null) game[key]=copy(oldGame[key]);
     }
-    const carriedState = {};
-    for (const [id, st] of Object.entries(oldGame.playerState || {})) {
-      carriedState[id] = JSON.parse(JSON.stringify(st));
-    }
-    game.playerState = carriedState;
     if (oldGame.ground) game.ground = JSON.parse(JSON.stringify(oldGame.ground));
     if (oldGame.staff) game.staff = JSON.parse(JSON.stringify(oldGame.staff));
     if (oldGame.staffTerms) game.staffTerms=copy(oldGame.staffTerms);
-    if (oldGame.teamState) game.teamState = JSON.parse(JSON.stringify(oldGame.teamState));
     if (oldGame.training) game.training = JSON.parse(JSON.stringify(oldGame.training));
     if (oldGame.transferHistory) game.transferHistory = JSON.parse(JSON.stringify(oldGame.transferHistory));
     if (oldGame.confidence) game.confidence = JSON.parse(JSON.stringify(oldGame.confidence));
@@ -3520,6 +3717,29 @@
       }
       game.finances.ledger.pending = copy(f.ledger.pending);
     }
+  }
+
+  // Start a new season while keeping the career's original player state,
+  // finances and ground. Builds fresh fixtures/table and applies the
+  // full-release end-of-season ageing/development rules.
+  function startNextSeason(oldGame) {
+    ensureGame(oldGame);
+    const nextSeed = ((Number(oldGame.seed) || 19960817) + 1) >>> 0;
+    const summary = finishLeagues(oldGame);
+    const copy = value=>JSON.parse(JSON.stringify(value));
+    const game = createGame(oldGame.teamId,nextSeed,oldGame.season+1,copy(summary.next));
+    carryClub(game,oldGame);
+    if (oldGame.saveName) game.saveName=oldGame.saveName;
+    game.marketBalances = copy(oldGame.marketBalances || {});
+    if (oldGame.clubRecords) game.clubRecords = copy(oldGame.clubRecords);
+    game.archive = copy([...oldGame.archive,summary]);
+    initCups(game,summary);
+    const carriedState = {};
+    for (const [id, st] of Object.entries(oldGame.playerState || {})) {
+      carriedState[id] = JSON.parse(JSON.stringify(st));
+    }
+    game.playerState = carriedState;
+    if (oldGame.teamState) game.teamState = JSON.parse(JSON.stringify(oldGame.teamState));
     const rng = mulberry32((Math.imul(nextSeed, 2654435761) ^ hashSeed(oldGame.teamId, nextSeed)) >>> 0);
     const leagueTeams = new Set([...game.divisions.flat(),...game.leagueIds]);
     const priorYouth = Array.isArray(oldGame.newPlayers) ? JSON.parse(JSON.stringify(oldGame.newPlayers)) : [];
@@ -3797,7 +4017,7 @@
   }
 
   function processCpuTransfers(game) {
-    const ids = game.divisions.flat().filter(id=>id!==game.teamId);
+    const ids = game.divisions.flat().filter(id=>!managed(game,id));
     const rng = createOriginalRng(hashSeed(game.currentRound,game.seed ^ 0x2b8a0));
     // Estimated activity and target selection. Keep the stream independent
     // of human offers, training and the match simulation.
@@ -3832,7 +4052,8 @@
       const fee = roundSignificant(openingBid(ev.valuation,st.listingTicks||0,rng),3);
       if (!fee || fee>limit) continue;
       const moved = transferToCpu(game,p,buyer,ev.wageDemand,rng);
-      for (const job of Object.values(game.scouting || {})) {
+      const observers=[game,...Object.values(game.local?.clubs || {})];
+      for (const job of observers.flatMap(c=>Object.values(c.scouting || {}))) {
         if (job?.playerId!==p.id) continue;
         job.playerId=moved.player.id;
         job.clubName=teamById(buyer).name;
@@ -3887,7 +4108,7 @@
         body:`${teamById(o.buyerId).name} have withdrawn their offer for ${p.first} ${p.surname}.`});
     }
     if (round>=game.fixtures.length || permanentSquadSize(game)<=16) return;
-    const buyers=game.leagueIds.filter(id=>id!==game.teamId && getSquad(id,0,game).length<30);
+    const buyers=game.leagueIds.filter(id=>!managed(game,id) && getSquad(id,0,game).length<30);
     for (const p of squad) {
       const st=game.playerState[p.id];
       if (!st.listed || st.loan || p.club!==game.teamId || rng()>=0.12) continue;
@@ -3939,7 +4160,7 @@
     const st=game.playerState[bid.playerId];
     const buyer=teamById(bid.buyerId);
     if (!p || p.club!==game.teamId || !st?.listed || st.leftClub || st.loan ||
-        !buyer || buyer.id===game.teamId || getSquad(buyer.id,0,game).length>=30)
+        !buyer || managed(game,buyer.id) || getSquad(buyer.id,0,game).length>=30)
       return {ok:false,error:"Transfer unavailable"};
     if (permanentSquadSize(game)<=16) return {ok:false,error:"The board requires at least 16 permanent players"};
     if (!Number.isSafeInteger(bid.fee) || bid.fee<=0) return {ok:false,error:"Invalid offer"};
@@ -4150,7 +4371,7 @@
   }
 
   function unavailable(game,p) {
-    if (!p || p.club === game.teamId || game.playerState[p.id]?.leftClub || game.playerState[p.id]?.loan)
+    if (!p || managed(game,p.club) || game.playerState[p.id]?.leftClub || game.playerState[p.id]?.loan)
       return "Player unavailable";
     if (p.club>=0 && p.club<=113 && getSquad(p.club,0,game).length<=16) return "The club needs this player";
     if (getSquad(game.teamId,0,game).length>=30) return "Your squad is full";
@@ -4188,7 +4409,7 @@
     const remaining = Math.min(rounds,game.fixtures.length-game.currentRound);
     const wage = Math.ceil(evaluatePlayer(p,game).wageDemand/2);
     const st = ensurePlayerState(game,p.id);
-    st.loan = {remaining,wage};
+    st.loan = {remaining,wage,club:game.teamId};
     (game.loans ||= []).push({id:p.id});
     dealNews(game,p,p.surname+" joins on loan for "+remaining+" league rounds at "+formatMoney(wage)+"/wk");
     return {ok:true,remaining,wage};
@@ -4405,6 +4626,17 @@
       homeGoals: r.homeGoals, awayGoals: r.awayGoals
     }));
 
+    postClubWeek(game,fixture,results,selectedMatch,false);
+    if (game.local) {
+      peerLeague(game,fixture,results);
+      game.local.ready=[];
+      progressCups(game);
+    }
+    if (game.currentRound===game.fixtures.length) finishLeagues(game);
+    return {seasonOver:false,round:fixture.round,date:fixture.date,results,selectedMatch:game.lastMatch};
+  }
+
+  function postClubWeek(game,fixture,results,selectedMatch,peer) {
     const selected = TEAM_BY_ID.get(game.teamId);
     const fin = game.finances;
     const isHome = !!(selectedMatch && selectedMatch.homeId === game.teamId);
@@ -4516,7 +4748,7 @@
       game.manager.status = "dismissed";
     if (game.news.length > 12) game.news.length = 12;
 
-    applyPlayerResults(game,results);
+    if (!peer) applyPlayerResults(game,results);
     game.lastRoundResults = results;
     game.lastMatch = selectedMatch ? {
       round: fixture.round,
@@ -4563,13 +4795,20 @@
       }
     }
     game.currentRound++;
-    syncDivisions(game);
-    progressCups(game);
+    if (!peer) {syncDivisions(game);if (!game.local) progressCups(game);}
     const devRng = mulberry32((Math.imul(game.currentRound, 4099) ^ hashSeed(game.teamId, game.seed)) >>> 0);
-    applyYouthDevelopment(game, mulberry32(hashSeed(307,game.seed ^ game.currentRound)));
+    if (!peer) {
+      // Different divisions have different numbers of midweek rounds.
+      const round=game.local ? Math.max(...game.local.order.map(id=>
+        divisionSchedule(game,divisionOf(game,id)).currentRound)) : game.currentRound;
+      if (!game.local || round>(game.local.developmentRound || 0)) {
+        applyYouthDevelopment(game,mulberry32(hashSeed(307,game.seed ^ round)),round);
+        if (game.local) game.local.developmentRound=round;
+      }
+    }
     const developed=applyTrainingDevelopment(game,mulberry32(hashSeed(game.teamId,game.seed ^ game.currentRound ^ 0x255)));
     processTransferMarket(game, devRng);
-    processCpuTransfers(game);
+    if (!peer) processCpuTransfers(game);
     progressLoans(game);
     if (developed.length && game.lastTraining.camp) {
       game.news.unshift({
@@ -4588,17 +4827,9 @@
       });
       if (game.news.length > 12) game.news.length = 12;
     }
-    if (game.currentRound===game.fixtures.length) finishLeagues(game);
-    return {
-      seasonOver: false,
-      round: fixture.round,
-      date: fixture.date,
-      results,
-      selectedMatch: game.lastMatch
-    };
   }
 
-  function applyPlayerResults(game,results,cupMatch=false) {
+  function applyPlayerResults(game,results,cupMatch=false,division=divisionOf(game,game.teamId)) {
     // Persist player condition/form/career stats from this round and let
     // unused squad players recover slightly between fixtures.
     const playedIds = new Set();
@@ -4615,9 +4846,10 @@
           if (st.appearanceFee && !st.leftClub && --st.appearanceFee.remaining===0) {
             const fee = st.appearanceFee.extra;
             delete st.appearanceFee;
-            chargeTransfer(game,fee);
             const player = playerById(row.id,game);
-            dealNews(game,player,player.surname+" · Appearance fee paid "+formatMoney(fee));
+            const payer=game.local?.clubs[player.club] ? localView(game,player.club) : game;
+            chargeTransfer(payer,fee);
+            dealNews(payer,player,player.surname+" · Appearance fee paid "+formatMoney(fee));
           }
           if (row.goals) {
             const group=!cupMatch?"league":["ec","cw","ue"].includes(cupMatch)?"europe":"cups";
@@ -4662,6 +4894,7 @@
     if(cupMatch) return;
     for (const key of Object.keys(game.playerState)) {
       const st = game.playerState[key];
+      if (game.local && divisionOf(game,playerById(key,game)?.club)!==division) continue;
       if (!playedIds.has(Number(key))) {
         st.condition = clamp((Number(st.condition) || 100) + 9, 10, 100);
       }
@@ -4673,8 +4906,10 @@
         if (st.injuredWeeks === 0) {
           // Original injury-phase routine has a relapse/return roll at the
           // end of the scheduled weeks; 1/3 relapse for a short extra spell.
-          const own=playerById(key,game)?.club===game.teamId;
-          const physio=own && game.staff.physios.length ? staffById(game.staff.physios[0]) : null;
+          const club=playerById(key,game)?.club;
+          const own=managed(game,club);
+          const staff=club===game.teamId ? game.staff : game.local?.clubs[club]?.staff;
+          const physio=staff?.physios.length ? staffById(staff.physios[0]) : null;
           if (injuryRng() < (own ? 0.42-(physio?.ability||0)*0.002 : 1/3)) {
             st.injuredWeeks = 1 + Math.floor(injuryRng() * 3);
             st.injuryPhase = 4;
@@ -4688,6 +4923,7 @@
   }
 
   function advanceRound(game) {
+    if (localTurn(game)) return {handoff:true};
     const computed = computeRound(game);
     if (computed.seasonOver) return { seasonOver: true };
     return applyRound(game, computed);
@@ -4708,7 +4944,7 @@
 
   global.USM2Engine = {
     version: VERSION,
-    createGame,
+    createGame, localCareer, switchManager, localTurn,
     managerReview, resignManager, decideManager,
     advanceRound,
     computeRound,

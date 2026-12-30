@@ -852,7 +852,7 @@
       ).join("")}</div>
       <button data-action="startStep" data-step="manager">OK</button>`);
     if (step === "manager") return panel("manager", `
-      Manager ${state.playerCount}
+      Manager ${(state.localEntries?.length || 0)+1} of ${state.playerCount}
       <label for="managerNameInput">Your Name (Firstname Surname)</label>
       <input id="managerNameInput" data-role="managerName" maxlength="20" value="${esc(state.nameDraft || "")}" autocomplete="off">
       <button class="dos-arrow" data-action="names" aria-label="Previous managers" aria-expanded="false">▼</button>
@@ -862,7 +862,7 @@
     if (step === "team") return panel("team", `
       <div class="dos-heading"><div>${esc(state.managerName)}</div>Select Your Team</div>
       <div class="dos-teams">${englishTeams().map(club =>
-        `<button data-action="chooseTeam" data-team="${club.id}" aria-pressed="${club.id === state.teamId}"><span>${esc(club.name)}</span><span>${DIVISION_LABELS[club.division] || "?"}</span></button>`
+        `<button data-action="chooseTeam" ${state.localEntries?.some(e=>e.teamId===club.id)?"disabled":""} data-team="${club.id}" aria-pressed="${club.id === state.teamId}"><span>${esc(club.name)}</span><span>${DIVISION_LABELS[club.division] || "?"}</span></button>`
       ).join("")}</div>
       <div class="dos-team-buttons">
         <button class="dos-blue" data-action="teamEdit">Edit</button>
@@ -3732,7 +3732,7 @@
     }
     const awards=Array.from(periods,([key,scores])=>{
       const [id]=Array.from(scores).sort((a,b)=>b[1]-a[1])[0];
-      return `<button class="serra-line" data-action="tvManagerRow" data-team="${id}">${cells([key,id===game.teamId?game.managerName:Engine.teamById(id)?.manager,team(id)])}</button>`;
+      return `<button class="serra-line" data-action="tvManagerRow" data-team="${id}">${cells([key,id===game.teamId?game.managerName:game.local?.clubs[id]?.managerName || Engine.teamById(id)?.manager,team(id)])}</button>`;
     }).join("");
     return list(division+" Manager of the "+(monthly?"Month":"Year"),awards||message("No Awards Yet"),"managers");
   }
@@ -6375,6 +6375,9 @@
         <div class="season-club">${esc(state.managerName)} &nbsp; / &nbsp; ${esc(currentTeam().name)}</div>
         <div class="career-body">${body}</div><footer>${actions}</footer>
       </div></div>`;
+    if (state.modal === "passTurn") return frame("Pass to "+state.managerName,
+      "Set up your team, then choose Play Match. The last manager due controls the match. Other games finish automatically.",
+      button("closeModal","Continue"));
     if (state.modal === "resignConfirm") return frame("Resign",
       "Leave your current club? If no other club offers you a job, you will have to retire.",
       button("managerCancel","Back")+button("managerResign","Resign"));
@@ -6400,9 +6403,29 @@
       (stay ? button("managerStay","Stay at Club") : button(offers.length?"managerDecline":"managerRetire","Retire")));
   }
 
+  function passTurn() {
+    const g=state.game;
+    state.managerName=g.managerName;
+    state.teamId=g.teamId;
+    state.division=state.resultsComp=DIVISION_CODES[currentTeam().division];
+    state.fixtureClubId=state.cabinetTeamId=state.managerProfileTeamId=null;
+    state.fixtureScroll=state.newsIndex=state.faxIndex=0;
+    state.trainingSelected=state.teamSelSelected=state.transferSelected=null;
+    state.resultsPage=state.selectedPlayerId=state.modal=null;
+    state.tool="";
+    setScreen("manascr");
+    state.modal=g.currentRound===g.fixtures.length ? "seasonReview" : "passTurn";
+    renderOverlay();
+  }
+
   function takeManagerJob(choice) {
+    const shared=!!state.game.local;
     const old = state.game.teamId;
     state.game = Engine.decideManager(state.game, choice);
+    if (shared) {
+      passTurn();
+      return;
+    }
     if (choice === "retire") {
       state.modal = "managerReview";
       renderOverlay();
@@ -6497,7 +6520,7 @@
   }
 
   function modalHtml() {
-    if (["managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return managerDialog();
+    if (["passTurn","managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return managerDialog();
     if (state.modal==="shop") return shopWindow();
     if (state.modal==="cupBoard") return cupBoard();
     if (state.modal==="seasonReview") return seasonReview();
@@ -10008,6 +10031,10 @@
       if (state.liveMatch.phase === "details" || state.liveMatch.phase === "pre" || state.liveMatch.phase === "setup") setScreen("matchscr");
       return;
     }
+    if (Engine.localTurn(state.game)) {
+      passTurn();
+      return;
+    }
     const computed = Engine.computeRound(state.game);
     if (computed.seasonOver) {
       state.modal = "seasonReview";
@@ -10840,6 +10867,7 @@
       if (step === "players") {
         if (state.screen !== "start") setScreen("start");
         state.playerCount = 1;
+        state.localEntries=[];
         state.nameDraft = "";
       }
       if (step === "team") {
@@ -10847,7 +10875,7 @@
         state.nameDraft = input.value.trim();
         state.managerName = state.nameDraft || MANAGER_DEFAULT;
         state.teamScroll = 0;
-        state.teamId = englishTeams()[0].id;
+        state.teamId = englishTeams().find(t=>!state.localEntries?.some(e=>e.teamId===t.id)).id;
         state.game = Engine.createGame(state.teamId);
         state.game.managerName = state.managerName;
       }
@@ -10863,7 +10891,11 @@
     if (action === "pickStartCash") {
       const amount = Number(el.dataset.amount) || 500000;
       state.startCash = Math.max(50000, Math.min(10000000, amount));
-      state.startStep = "options";
+      if (state.playerCount>1) {
+        state.localEntries.push({name:state.managerName,teamId:state.teamId,cash:state.startCash});
+        state.nameDraft="";
+      }
+      state.startStep = state.localEntries?.length<state.playerCount && state.playerCount>1 ? "manager" : "options";
       renderOverlay();
       return;
     }
@@ -10975,6 +11007,12 @@
       if (state.game && state.game.finances) {
         state.game.finances.balance = Number(state.startCash) || 500000;
       }
+      if (state.localEntries?.length>1) {
+        state.game=Engine.localCareer(state.localEntries.map(e=>({...e,rigging:state.options.rigging})));
+        state.teamId=state.game.teamId;
+        state.managerName=state.game.managerName;
+      }
+      state.localEntries=[];
       state.division = DIVISION_CODES[Number(currentTeam().division) || 0] || "341";
       state.resultsComp = state.division;
       state.startStep = "menu";

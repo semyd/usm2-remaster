@@ -17,7 +17,7 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 - [x] Renew, stay, accept another job or retire. Club records remain with the employer.
 - [x] Resign or face dismissal after a league defeat. [Manager tests](../tools/test_manager.cjs) cover both cases.
 - [ ] **Verify** · Compare board thresholds, candidate selection, salary and mid-season job availability with DOS.
-- [ ] **Missing** · The [manager count selector](../../../app.js#L795) accepts 1–8. Test two distinct managers taking turns, playing each other and resuming at the correct turn.
+- [x] [Local multiplayer](build-256.md) supports two to eight managers. Tests cover a head-to-head fixture and resuming between turns.
 - [x] [Eight named browser careers](build-255.md) with separate load and delete controls.
 - [x] Character and nationality persist as editor text. Their original gameplay effects are unverified.
 - [ ] **Missing** · Import and export of DOS careers.
