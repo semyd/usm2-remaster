@@ -25,3 +25,54 @@ html[data-mode="hd"] .career-panel .career-row button { background: #155e85; }
 .dos-editor .dos-player:has(.player-bio) {height:278px}
 .dos-editor .dos-player:has(.player-bio) .dos-blue {bottom:10px}
 .team-notes button[data-action="nextCoach"] {margin:6px auto;display:block}
+
+/* Ticket desk coordinates from the 640 × 480 English DOS screen. */
+.modal-backdrop.gate-backdrop {background:none}
+.gate-desk {
+  zoom:3;position:absolute;left:19px;top:59px;width:603px;height:413px;border:1px solid #d5ab19;
+  background:#000b;box-shadow:5px 5px #000;color:white;text-align:center;font:11px/12px Arial,sans-serif;
+}
+.gate-desk header.dos-heading {height:26px;line-height:24px}
+.gate-desk button {border:none;background:none;box-shadow:none;padding:0;margin:0;color:white;cursor:pointer;font:inherit}
+.gate-desk button:hover:not(:disabled) {background-color:#714900;filter:brightness(1.3)}
+.gate-desk main {height:197px;display:grid;grid-template-columns:245px 314px;gap:8px;margin:0 12px}
+.gate-map {position:relative;margin-top:8px;border:1px solid white;height:161px}
+.gate-field {position:absolute;inset:36px;border:1px solid white;background:repeating-linear-gradient(90deg,#296c08 0 12px,#458810 12px 24px)}
+.gate-field:before,.gate-field:after {content:"";position:absolute;top:20px;bottom:20px;width:18px;border:1px solid white}
+.gate-field:before {left:-1px}
+.gate-field:after {right:-1px}
+.gate-field i {position:absolute;left:50%;top:0;height:100%;border-left:1px solid white}
+.gate-field i:after {content:"";position:absolute;width:24px;height:24px;top:30px;left:-13px;border:1px solid white;border-radius:50%}
+.gate-side {position:absolute;left:36px;top:0;width:170px;height:35px;display:flex;flex-direction:column;justify-content:end;gap:1px}
+.gate-side > span {width:100%;height:17px;line-height:17px}
+.gate-side.side-1 {top:auto;bottom:0;flex-direction:column-reverse}
+.gate-side.side-2,.gate-side.side-3 {top:62px;width:85px;left:-25px;transform:rotate(-90deg)}
+.gate-side.side-3 {left:auto;right:-25px;transform:rotate(90deg)}
+.gate-desk nav {height:27px;display:flex;justify-content:space-between}
+.gate-desk nav button {display:flex;align-items:center;text-align:left;gap:2px;line-height:10px}
+.gate-desk nav i {display:block;width:9px;height:10px;flex-shrink:0}
+.gate-row {display:grid;grid-template-columns:82px repeat(3,1fr);height:20px;align-items:center}
+.gate-row:first-child {height:22px}
+.gate-row:last-child {margin-top:5px}
+.gate-row.closed {opacity:.45}
+.gate-row>button {text-align:left;line-height:10px}
+.gate-row>div {display:flex;align-items:center;justify-content:center}
+.gate-row output {width:43px;background:#000b;border:1px solid #aaa;text-align:right;padding-right:2px;line-height:13px}
+.gate-desk button.dos-arrow {width:16px;height:15px;line-height:14px;color:#ff0;background:linear-gradient(#999,#444);box-shadow:inset 1px 1px #bbb,inset -1px -1px #222}
+.gate-desk button:disabled {cursor:default}
+.gate-all,.gate-desk footer {display:flex;align-items:center;justify-content:space-between;border-top:1px solid gold;padding:0 15px}
+.gate-all {height:23px;background:linear-gradient(115deg,#c41800,#ed0900,#a70600);border-bottom:1px solid gold}
+.gate-desk aside {display:flex;height:131px;justify-content:space-around;align-items:start}
+.gate-desk .gate-chart {width:250px;padding-top:8px}
+.gate-chart svg {display:block;width:250px;margin-top:7px;overflow:visible}
+.gate-chart small,.gate-scale {display:block;font:10px Arial,sans-serif;text-align:left}
+.gate-chart small > span:not(.dos-bitmap) {float:right}
+.gate-scale {display:flex;justify-content:space-between;font-size:8px;white-space:nowrap}
+.gate-desk footer {height:34px;background:linear-gradient(110deg,#0047ac,#0088c5,#06499a);padding:0 20px 0 30px}
+.gate-desk footer button {min-width:0;width:82px;height:22px;background:#1476ca;box-shadow:inset 1px 1px white,inset -2px -2px #002d68}
+.gate-desk nav button span {display:inline-block}
+.gate-desk nav button {flex-shrink:0}
+body:has(.gate-desk,.ticket-summary-classic) .chair-quote {visibility:hidden}
+.ticket-summary-classic .tsc-footer {gap:12px}
+.ticket-summary-classic .tsc-footer .tsc-btn {width:32%;font:bold 30px Arial,sans-serif;color:white;height:54px}
+.ticket-summary-classic .tsc-note {font:28px Arial,sans-serif;white-space:normal}

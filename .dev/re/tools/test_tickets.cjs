@@ -1,0 +1,81 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+global.window = {};
+for (const file of ["assets/data.js","assets/ground_data.js","engine.js"])
+  require(path.resolve(process.argv[2] || ".",file));
+const E=window.USM2Engine;
+const reload=g=>E.deserializeGame(E.serializeGame(g));
+const fs=require('node:fs');
+const root=path.resolve(process.argv[2]||'.');
+const build=path.resolve(process.argv[3]||path.join(root,'.dev/re/build'));
+const g=E.createGame(1);
+assert.equal(g.finances.stadiumCapacity,37700);
+assert.deepEqual(E.ticketCapacity(g.ground),{terraces:0,coveredTerraces:0,seating:0,coveredSeating:37000,boxes:700});
+const values=()=>Object.keys(E.TICKET_DEFAULTS).flatMap(key=>Object.values(E.ticketBook(g)[key]));
+let compared=0;
+function check(slot,seat,box,school) {
+  const expected=[12,16,180,14,18,210,16,21,240,...seat,...box,school];
+  assert.deepEqual(values(),expected);
+  const file=path.join(build,slot<6?'ronde210':'ronde211',slot+'.SVE');
+  if(!fs.existsSync(file))return;
+  const data=fs.readFileSync(file);
+  assert.equal(data.length,1347636);
+  assert.equal(data.readUInt32LE(1347632),0x12345678);
+  const field=offset=>data.readUInt32LE(648056+offset);
+  const prices=Array.from({length:15},(_,i)=>field(63+420*Math.floor(i/3)+4*(i%3)));
+  assert.deepEqual([...prices,field(2355)],expected);
+  compared++;
+}
+const base=[50,66,750],changed=[60,56,850];
+check(2,[18,24,270],base,1000);
+E.adjustTickets(g,'terraces','League',1);
+check(3,[18,24,270],base,1000);
+E.adjustTickets(g,'coveredSeating','League',1);
+check(4,[19,24,270],base,1000);
+E.adjustTickets(g,'coveredSeating','Cup',1);
+check(5,[19,25,270],base,1000);
+E.adjustTickets(g,'coveredSeating','Season',1);
+check(6,[19,25,280],base,1000);
+E.adjustTickets(g,'boxes','League',1);
+E.adjustTickets(g,'boxes','Cup',-1);
+E.adjustTickets(g,'boxes','Season',1);
+check(7,[19,25,280],changed,1000);
+E.adjustTickets(g,'school','League',1);
+check(8,[19,25,280],changed,1100);
+const copy=reload(g);
+assert.deepEqual(copy.ticketPrices,g.ticketPrices);
+E.adjustTickets(copy,'boxes','Season',-1);
+assert.deepEqual(copy.ticketPrices.boxes,{League:60,Cup:56,Season:750});
+for(let i=0;i<8 && !copy.finances.gates?.length;i++) E.advanceRound(copy);
+const gate=copy.finances.gates[0];
+for(const key of ["attendance","receipts"])
+  assert.equal(Object.values(gate.areas).reduce((n,a)=>n+a[key],0),gate[key]);
+assert.equal(copy.ticketPrices.school.League,1100);
+assert.equal(copy.ticketPrices.terraces.League,12);
+console.log('PASS ticket prices, school allocation, closed stands and reload. Local DOS saves compared:',compared);
+const template=new ArrayBuffer(1347636);
+const data=new DataView(template);
+data.setUint16(11,0x6e65,true);
+data.setUint32(1347632,0x12345678,true);
+assert.throws(()=>E.dosTickets(template));
+data.setUint32(648048,1,true);
+assert.throws(()=>E.dosTickets(template.slice(0,100)));
+const edited=E.dosTickets(template,g.ticketPrices);
+assert.deepEqual(E.dosTickets(edited),g.ticketPrices);
+assert.equal(data.getUint32(648056+2355,true),0);
+if(compared===7){
+  const read=(folder,n)=>Uint8Array.from(fs.readFileSync(path.join(build,folder,n+'.SVE'))).buffer;
+  const original=read('ronde210',2);
+  const updated=E.dosTickets(original,g.ticketPrices);
+  const final=read('ronde211',8);
+  assert.deepEqual(E.dosTickets(final),g.ticketPrices);
+  // The slot name and slot number are the only unrelated differences.
+  const match=new Uint8Array(E.dosTickets(read('ronde211',7),g.ticketPrices));
+  match.set(new Uint8Array(final,0,48));
+  assert(Buffer.from(match).equals(Buffer.from(final)));
+  const changed=[];
+  const oldBytes=new Uint8Array(original);
+  new Uint8Array(updated).forEach((value,i)=>{if(value!==oldBytes[i])changed.push(i-648056);});
+  assert.deepEqual(changed,[1323,1327,1331,1743,1747,1751,1752,2355,2356]);
+}
+console.log("PASS single-manager ticket exchange and original file preservation");

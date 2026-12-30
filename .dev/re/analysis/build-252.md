@@ -20,7 +20,8 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 - [x] [Local multiplayer](build-256.md) supports two to eight managers. Tests cover a head-to-head fixture and resuming between turns.
 - [x] [Eight named browser careers](build-255.md) with separate load and delete controls.
 - [x] Character and nationality persist as editor text. Their original gameplay effects are unverified.
-- [ ] **Missing** · Import and export of DOS careers.
+- [x] [Ticket settings](build-257.md) import and export for English v1.07 single-manager DOS saves.
+- [ ] **Missing** · Full DOS career import and export.
 
 ## Players, staff and transfers
 

@@ -152,7 +152,9 @@
       }
     }).catch(()=>{slotError=true;}).finally(()=>{
       slotsReady=true;
-      if (state.modal==="loadGameClassic" || state.modal==="save") renderOverlay();
+      // Preserve the selected row while an empty secondary store finishes opening.
+      if (state.modal==="save" || (state.modal==="loadGameClassic" &&
+          (slotError || slotNumbers.some(n=>n>1 && slotCache.has(n))))) renderOverlay();
     });
   }
 
@@ -6329,26 +6331,62 @@
     { key: "terraces", label: "Terraces", color: "#3b79ad" },
     { key: "coveredTerraces", label: "Covered Terraces", color: "#24527a" },
     { key: "seating", label: "Seating", color: "#e33b32" },
-    { key: "coveredSeating", label: "Covered Seating", color: "#f2c230" },
-    { key: "boxes", label: "Boxes", color: "#f28c28" },
+    { key: "coveredSeating", label: "Covered Seating", color: "#c89f00" },
+    { key: "boxes", label: "Boxes", color: "#824600" },
     { key: "school", label: "Free School Tickets", color: "#8fbf7a" }
   ];
   const TICKET_COMPS = ["League", "Cup", "Season"];
-  const TICKET_DEFAULT_PRICES=Engine.TICKET_DEFAULTS;
+  function ticketDesk() {
+    const game=state.game,book=ticketPriceBook(),fin=game.finances;
+    const capacity=Engine.ticketCapacity(game.ground);
+    const selected=capacity[state.ticketSelectedArea] ? state.ticketSelectedArea : null;
+    const filter=TICKET_AREAS.find(a=>a.key===selected)?.label || "All Areas";
+    const gates=(fin.gates||[]).slice(-46).map(g=>selected ? g.areas?.[selected] || {attendance:0,receipts:0} : g);
+    const last=gates.at(-1) || {attendance:fin.lastAttendance||0,receipts:0};
+    const label=a=>a.label.replace("Covered ","Covered<br>").replace("School ","School<br>");
+    const arrow=(direction,area,comp)=>`<button class="dos-arrow" data-action="${area?"ticketAdjust":"ticketFilter"}"
+      data-dir="${direction}" data-area="${area?.key||"all"}" data-comp="${comp||""}"
+      aria-label="${area ? (direction<0?"Decrease ":"Increase ")+area.label+" "+comp : direction<0?"Previous area":"Next area"}"
+      ${area && capacity[area.key]===0?"disabled":""}>${direction<0?"◀":"▶"}</button>`;
+    const rows=TICKET_AREAS.map(area=>`<div class="gate-row ${capacity[area.key]===0?"closed":""}">
+      <button data-action="ticketSelectArea" data-area="${area.key}">${label(area)}</button>
+      ${(area.key==="school"?["League"]:TICKET_COMPS).map(comp=>`<div>
+        ${arrow(-1,area,comp)}<output>${book[area.key][comp]}</output>${arrow(1,area,comp)}</div>`).join("")}</div>`).join("");
+    const zone=(stand,i)=>{
+      const flags=Engine.STAND_FLAG;
+      if (!stand?.cap || stand.flags&flags.BUILDING) return "";
+      const covered=stand.flags&flags.COVERED;
+      const area=stand.flags&flags.TERRACE ? (covered?1:0) : (covered?3:2);
+      const side=(key,color)=>`<span style="background:${color}">£${book[key].League}</span>`;
+      return `<div class="gate-side side-${i}">${stand.flags&flags.BOXES?side("boxes","#824600"):""}${side(TICKET_AREAS[area].key,TICKET_AREAS[area].color)}</div>`;
+    };
+    const chart=(key,title)=>{
+      const format=n=>key==="receipts"?money(n):n.toLocaleString("en-GB");
+      const max=Math.max(key==="receipts"?0:(capacity[selected]??fin.stadiumCapacity),...gates.map(g=>g[key]));
+      const points=gates.map((g,i)=>[i*5.5,60-58*g[key]/Math.max(1,max)]);
+      return `<div class="gate-chart">${title}
+        <svg viewBox="0 0 250 62" aria-hidden="true">
+        <path stroke="white" fill="none" d="M.5 0V60.5H250"/>
+        <polyline stroke="gold" fill="none" points="${points.join(" ")}"/>
+        ${points.map(([x,y])=>`<circle cx="${x+0.5}" cy="${y}" r="1" fill="white"/>`).join("")}</svg>
+        <span class="gate-scale">${[1,5,10,15,20,25,30,35,40,45].map(n=>`<span>${n}</span>`).join("")}</span>
+        <small>Max ${format(max)}<span>Last Game ${format(last[key])}</span></small></div>`;
+    };
+    return `<div class="modal-backdrop gate-backdrop"><div class="gate-desk" role="dialog" aria-label="Ticket Prices">
+      <header class="dos-heading">Ticket Prices</header>
+      <main><section><div class="gate-map"><div class="gate-field"><i></i></div>
+        ${game.ground.stands.slice(0,4).map(zone).join("")}</div>
+        <nav>${TICKET_AREAS.slice(0,4).map(a=>`<button data-action="ticketSelectArea" data-area="${a.key}"><i style="background:${a.color}"></i><span>${label(a)}</span></button>`).join("")}</nav>
+      </section><section><div class="gate-row"><span></span><span>League</span><span>Cup</span><span>Season</span></div>${rows}</section></main>
+      <div class="gate-all">${arrow(-1)}${filter}${arrow(1)}</div>
+      <aside>${chart("attendance","Attendance")}${chart("receipts","Ticket Income")}</aside>
+      <footer>Last Attendance ${(fin.lastAttendance||0).toLocaleString("en-GB")}<button data-action="ticketSummary">DOS .SVE</button><button class="ticket-exit" data-action="closeModal">Exit</button></footer>
+    </div></div>`;
+  }
 
   function ticketPriceBook() {
-    if (!state.game.ticketPrices || typeof state.game.ticketPrices !== "object") {
-      state.game.ticketPrices = JSON.parse(JSON.stringify(TICKET_DEFAULT_PRICES));
-    }
-    for (const area of TICKET_AREAS) {
-      if (!state.game.ticketPrices[area.key]) state.game.ticketPrices[area.key] = { ...TICKET_DEFAULT_PRICES[area.key] };
-      for (const comp of TICKET_COMPS) {
-        const v = Number(state.game.ticketPrices[area.key][comp]);
-        state.game.ticketPrices[area.key][comp] = Number.isFinite(v) ? Math.max(0, Math.min(500, Math.round(v))) : TICKET_DEFAULT_PRICES[area.key][comp];
-      }
-    }
-    const fin = Engine.normalizeFinance(state.game);
-    const book = state.game.ticketPrices;
+    const fin=Engine.normalizeFinance(state.game);
+    const book=Engine.ticketBook(state.game);
     fin.ticketPrice = Math.max(1, Math.round((Number(book.terraces.League) * 2 + Number(book.coveredTerraces.League) + Number(book.seating.League) * 2 + Number(book.coveredSeating.League)) / 6));
     return book;
   }
@@ -9512,7 +9550,8 @@
       const t = currentTeam();
       const fin = Engine.normalizeFinance(state.game);
       const book = ticketPriceBook();
-      const selected = state.ticketSelectedArea || "terraces";
+      const capacities=Engine.ticketCapacity(state.game.ground);
+      const selected = state.ticketSelectedArea || Object.keys(capacities).find(key=>capacities[key]) || "terraces";
       const area = TICKET_AREAS.find((a) => a.key === selected) || TICKET_AREAS[0];
       const capacity = Math.max(1, Number(fin.stadiumCapacity) || 37700);
       const last = state.game.lastMatch || {};
@@ -9520,7 +9559,7 @@
       const income = fin.gates?.at(-1)?.receipts ?? 0;
       const cells = [
         ["Selected Area", area.label],
-        ["League Price", money(book[area.key].League)],
+        [selected==="school"?"Free tickets":"League Price", selected==="school"?String(book.school.League):money(book[area.key].League)],
         ["Capacity", capacity.toLocaleString("en-GB")],
         ["Last Attendance", attendance.toLocaleString("en-GB")],
         ["Ticket Income", money(income)],
@@ -9533,112 +9572,23 @@
           <div class="ticket-summary-classic">
             <div class="tsc-head">${mfont("Ticket Price Summary", "#ffd76a", "titlefnt", { scale: 1.45, tracking: 1.1, highlight: "#fff7e4", shadow: "#4a1200" })}</div>
             <div class="tsc-club">${mfont(`${t.name} · ${t.stadium || "Home Ground"}`, "#fff7e4", "newfont8", { scale: 1.16, tracking: 0.24 })}</div>
-            <div class="tsc-meta">${mfont(`Selected ${area.label} · League £${book[area.key].League} · Last Gate ${attendance.toLocaleString("en-GB")}`, "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.16 })}</div>
+            <div class="tsc-meta">${mfont(`Selected ${area.label} · ${selected==="school"?"Free ":"League £"}${book[area.key].League} · Last Gate ${attendance.toLocaleString("en-GB")}`, "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.16 })}</div>
             <div class="tsc-grid">
               ${cells.map(([k, v]) => `<div class="tsc-cell">
                 <span class="tsc-label">${mfont(k, "#ffd76a", "newfont8", { scale: 1.0, tracking: 0.18 })}</span>
                 <strong>${mfont(String(v), "#fff7e4", "newfont8", { scale: 1.04, tracking: 0.18 })}</strong>
               </div>`).join("")}
             </div>
-            <div class="tsc-note readable-note">Current selected area pricing and live gate summary. Select OK to return to Ticket Prices.</div>
+            <div class="tsc-note readable-note">English v1.07 · Single-manager .SVE · Ticket settings only</div>
             <div class="tsc-footer">
+              <button class="tsc-btn" data-action="readTicketFile">Import prices</button>
+              <button class="tsc-btn" data-action="writeTicketFile">Save to DOS copy</button>
               <button type="button" class="tsc-btn" data-action="ticketSummaryClose">${mfont("OK", "#fff7e4", "newfont8", { scale: 1.08, tracking: 0.28 })}</button>
             </div>
           </div>
         </div>`;
     }
-    if (state.modal === "tickets") {
-      const fin = Engine.normalizeFinance(state.game);
-      const book = ticketPriceBook();
-      const selected = state.ticketSelectedArea || "terraces";
-      const capacity = Math.max(1, Number(fin.stadiumCapacity) || 37700);
-      const last = state.game.lastMatch || {};
-      const attendance = fin.gates?.at(-1)?.attendance ?? fin.lastAttendance ?? 0;
-      const income = fin.gates?.at(-1)?.receipts ?? 0;
-      const graphTicks = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45];
-      const graphSvg = (label, maxLabel, lastLabel, isIncome) => `
-        <div class="ticket-graph" data-action="ticketSummary" title="Open ticket price summary" role="button" tabindex="0">
-          <div class="ticket-graph-title">${esc(label)}</div>
-          <svg class="ticket-graph-svg" viewBox="0 0 520 150" preserveAspectRatio="none" aria-label="${esc(label)} graph">
-            <line x1="42" y1="14" x2="42" y2="118" stroke="#fff7e4" stroke-width="2"/>
-            <line x1="42" y1="118" x2="506" y2="118" stroke="#fff7e4" stroke-width="2"/>
-            ${(()=>{
-              const values=(fin.gates||[]).slice(-46).map(row=>isIncome?row.receipts:row.attendance);
-              const max=Math.max(1,...values);
-              const points=values.map((v,i)=>(42+i*464/45)+","+(118-v*102/max));
-              return '<polyline fill="none" stroke="#ffd76a" stroke-width="2" points="'+points.join(" ")+'"/>'+
-                points.map(x=>'<circle fill="white" r="2" cx="'+x.split(",")[0]+'" cy="'+x.split(",")[1]+'"/>').join("");
-            })()}
-            ${graphTicks.map((t) => `<line x1="${42 + (t / 45) * 464}" y1="118" x2="${42 + (t / 45) * 464}" y2="124" stroke="#fff7e4" stroke-width="1"/>`).join("")}
-          </svg>
-          <div class="ticket-graph-meta"><span>Max: ${esc(maxLabel)}</span><span>Last Game: ${esc(lastLabel)}</span></div>
-        </div>`;
-      const pitchZone = (cls, areaKey, label) => {
-        const active = selected === areaKey ? " selected" : "";
-        return `<button type="button" class="tp-zone ${cls}${active}" data-action="ticketSelectArea" data-area="${areaKey}" aria-label="${esc(label)}">
-          <span>${esc(money(book[areaKey].League))}</span>
-        </button>`;
-      };
-      return `
-        <div class="modal-backdrop ticket-backdrop">
-          <div class="ticket-screen">
-            <div class="ticket-title">${mfont("Ticket Prices", "#ffd76a", "titlefnt", { scale: 2.4, tracking: 3, highlight: "#fff7e4", shadow: "#4a1200" })}</div>
-            <div class="ticket-content">
-              <div class="ticket-left">
-                <div class="ticket-pitch">
-                  ${pitchZone("tp-top", "boxes", "Boxes")}
-                  ${pitchZone("tp-bottom", "boxes", "Boxes")}
-                  ${pitchZone("tp-left", "coveredSeating", "Covered Seating")}
-                  ${pitchZone("tp-right", "coveredSeating", "Covered Seating")}
-                  ${pitchZone("tp-end tl", "terraces", "Terraces")}
-                  ${pitchZone("tp-end tr", "terraces", "Terraces")}
-                  ${pitchZone("tp-end bl", "terraces", "Terraces")}
-                  ${pitchZone("tp-end br", "terraces", "Terraces")}
-                  <div class="tp-field">
-                    <i class="tp-half"></i><i class="tp-circle"></i>
-                    <i class="tp-box tp-box-l"></i><i class="tp-box tp-box-r"></i>
-                  </div>
-                </div>
-                <div class="ticket-legend">
-                  ${TICKET_AREAS.slice(0, 4).map((a) =>
-                    `<button type="button" class="ticket-legend-item${selected === a.key ? " selected" : ""}" data-action="ticketSelectArea" data-area="${a.key}">
-                      <i style="background:${a.color}"></i><span>${mfont(a.label, "#fff7e4", "newfont8", { scale: 1.55, tracking: 0.8 })}</span>
-                    </button>`
-                  ).join("")}
-                </div>
-              </div>
-              <div class="ticket-right">
-                <div class="ticket-table">
-                  <div class="ticket-table-head"><span></span>${TICKET_COMPS.map((c) => `<span>${mfont(c, "#fff7e4", "newfont8", { scale: 1.75, tracking: 0.8 })}</span>`).join("")}</div>
-                  ${TICKET_AREAS.map((area) => `
-                    <div class="ticket-table-row${selected === area.key ? " selected" : ""}">
-                      <button type="button" class="ticket-area-name" data-action="ticketSelectArea" data-area="${area.key}">${mfont(area.label, "#fff7e4", "newfont8", { scale: 1.55, tracking: 0.5 })}</button>
-                      ${TICKET_COMPS.map((comp) => `
-                        <div class="ticket-price-cell">
-                          <button type="button" class="ticket-arrow" data-action="ticketAdjust" data-area="${area.key}" data-comp="${comp}" data-dir="-1" aria-label="Decrease ${esc(area.label)} ${esc(comp)}">◀</button>
-                          <span class="ticket-value">${mfont(String(book[area.key][comp]), "#fff7e4", "bigfont", { scale: 1.35, tracking: 0.5 })}</span>
-                          <button type="button" class="ticket-arrow" data-action="ticketAdjust" data-area="${area.key}" data-comp="${comp}" data-dir="1" aria-label="Increase ${esc(area.label)} ${esc(comp)}">▶</button>
-                        </div>`).join("")}
-                    </div>`).join("")}
-                </div>
-              </div>
-            </div>
-            <div class="ticket-allbar">
-              <button type="button" class="ticket-all-arrow" data-action="ticketAllAdjust" data-dir="-1" aria-label="Decrease all areas">◀</button>
-              <span>${mfont("All Areas", "#fff7e4", "titlefnt", { scale: 1.6, tracking: 2, highlight: "#fff7e4", shadow: "#4a1200" })}</span>
-              <button type="button" class="ticket-all-arrow" data-action="ticketAllAdjust" data-dir="1" aria-label="Increase all areas">▶</button>
-            </div>
-            <div class="ticket-graphs">
-              ${graphSvg("Attendance", capacity.toLocaleString("en-GB"), attendance.toLocaleString("en-GB"), false)}
-              ${graphSvg("Ticket Income", money(Math.max(income, capacity * (Number(fin.ticketPrice) || 18))), money(income), true)}
-            </div>
-            <div class="ticket-footer">
-              <span>${mfont(`Last Attendance ${attendance.toLocaleString("en-GB")}`, "#fff7e4", "newfont8", { scale: 1.9, tracking: 1 })}</span>
-              <button type="button" class="ticket-exit" data-action="closeModal">${mfont("Exit", "#fff7e4", "newfont8", { scale: 2, tracking: 1 })}</button>
-            </div>
-          </div>
-        </div>`;
-    }
+    if (state.modal === "tickets") return ticketDesk();
     return "";
   }
 
@@ -9683,7 +9633,10 @@
       case "matchstats": html = matchStatsOverlay(); break;
       default: html = "";
     }
+    if (!["tickets","ticketSummaryClassic"].includes(state.modal)) state.ticketSelectedArea=null;
     overlay.innerHTML = html + modalHtml();
+    overlay.querySelectorAll(".gate-desk main,.gate-desk aside,.gate-desk header,.gate-desk footer,.gate-all").forEach(root=>
+      window.USM2Fonts?.classicLabels(root,root.matches("main,aside")?"newfont8":"newfont",1));
     if (state.screen === "manascr") drawOfficePhoto();
     overlay.querySelectorAll(".bank-finance-board,.bank-status-line,.chair-quote").forEach(root =>
       window.USM2Fonts?.classicLabels(root, "newfont", 2));
@@ -14327,19 +14280,21 @@
       return;
     }
     if (action === "advance") { advanceGame(); return; }
-    if (action === "ticketPrice") {
-      const fin = Engine.normalizeFinance(state.game);
-      const dir = el.dataset.dir === "down" ? -1 : 1;
-      const book = ticketPriceBook();
-      for (const a of TICKET_AREAS) {
-        for (const comp of TICKET_COMPS) book[a.key][comp] = Math.max(0, Math.min(500, Number(book[a.key][comp]) + dir));
-      }
+    if (action==="ticketFilter" || action==="ticketSelectArea") {
+      const capacity=Engine.ticketCapacity(state.game.ground);
+      const areas=[null,...Object.keys(capacity).filter(key=>capacity[key])];
+      const index=Math.max(0,areas.indexOf(state.ticketSelectedArea));
+      state.ticketSelectedArea=action==="ticketFilter" ?
+        areas[(index+Number(el.dataset.dir)+areas.length)%areas.length] :
+        capacity[el.dataset.area] ? el.dataset.area : null;
       renderOverlay();
-      showToast(`Ticket price set to ${money(fin.ticketPrice)}`);
       return;
     }
-    if (action === "ticketSelectArea") {
-      state.ticketSelectedArea = el.dataset.area || "terraces";
+    if (action==="ticketAdjust") {
+      const area=el.dataset.area;
+      const dir=el.dataset.dir==="down" || Number(el.dataset.dir)<0 ? -1 : 1;
+      Engine.adjustTickets(state.game,area,el.dataset.comp,dir);
+      ticketPriceBook();
       playSfx("TURN.WAV");
       renderOverlay();
       return;
@@ -14350,35 +14305,42 @@
       renderOverlay();
       return;
     }
+    if (action==="readTicketFile" || action==="writeTicketFile") {
+      const file=document.createElement("input"),game=state.game;
+      file.type="file";
+      file.accept=".sve";
+      file.onchange=async()=>{
+        try {
+          const selected=file.files[0];
+          if (!selected) return;
+          if (selected.size!==1347636) throw new Error("Expected an English v1.07 .SVE file");
+          const bytes=await selected.arrayBuffer();
+          if (state.game!==game || state.modal!=="ticketSummaryClassic") return;
+          if (action==="readTicketFile") {
+            game.ticketPrices=Engine.dosTickets(bytes);
+            ticketPriceBook();
+            state.modal="tickets";
+            renderOverlay();
+            showToast("Ticket settings imported");
+          } else {
+            const copy=Engine.dosTickets(bytes,ticketPriceBook());
+            const link=document.createElement("a");
+            link.href=URL.createObjectURL(new Blob([copy],{type:"application/octet-stream"}));
+            link.download=selected.name.replace(/\.sve$/i,"")+"-tickets.SVE";
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+          }
+        } catch (error) {
+          showToast(error.message);
+        }
+      };
+      file.click();
+      return;
+    }
     if (action === "ticketSummaryClose") {
       state.modal = "tickets";
       playSfx("TURN.WAV");
       renderOverlay();
-      return;
-    }
-    if (action === "ticketAdjust") {
-      const book = ticketPriceBook();
-      const area = el.dataset.area;
-      const comp = el.dataset.comp;
-      const dir = Number(el.dataset.dir) < 0 ? -1 : 1;
-      if (book[area] && Object.prototype.hasOwnProperty.call(book[area], comp)) {
-        book[area][comp] = Math.max(0, Math.min(500, Number(book[area][comp]) + dir));
-        ticketPriceBook();
-        playSfx("TURN.WAV");
-        renderOverlay();
-      }
-      return;
-    }
-    if (action === "ticketAllAdjust") {
-      const book = ticketPriceBook();
-      const dir = Number(el.dataset.dir) < 0 ? -1 : 1;
-      for (const a of TICKET_AREAS) {
-        for (const comp of TICKET_COMPS) book[a.key][comp] = Math.max(0, Math.min(500, Number(book[a.key][comp]) + dir));
-      }
-      ticketPriceBook();
-      playSfx("TURN.WAV");
-      renderOverlay();
-      showToast("All ticket prices adjusted by " + (dir > 0 ? "+" : "") + dir);
       return;
     }
     if (action === "skipLive") { finishLiveMatch(); return; }
