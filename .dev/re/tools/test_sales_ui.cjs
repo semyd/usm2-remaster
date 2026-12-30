@@ -25,7 +25,7 @@ const assert = require('node:assert/strict');
       await action('selectSave');await action('confirmLoadGame');
     };
     const initial=await p.evaluate(()=>{
-      const E=window.USM2Engine,g=E.createGame(2);
+      const E=window.USM2Engine,g=E.createGame(2,1);
       g.managerName="Seller";
       for(const player of E.getSquad(g.teamId,0,g)) E.setTransferListed(g,player.id,true);
       for(let i=0;i<20;i++) {

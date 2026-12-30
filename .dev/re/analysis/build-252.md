@@ -18,8 +18,9 @@ A checked box covers only the named workflow. **Partial** means the browser impl
 - [x] Resign or face dismissal after a league defeat. [Manager tests](../tools/test_manager.cjs) cover both cases.
 - [ ] **Verify** · Compare board thresholds, candidate selection, salary and mid-season job availability with DOS.
 - [ ] **Missing** · The [manager count selector](../../../app.js#L795) accepts 1–8. Test two distinct managers taking turns, playing each other and resuming at the correct turn.
-- [ ] **Missing** · Multiple named careers. The browser has [one local slot](../../../app.js#L112). DOS file import and export are separate interoperability work. The research reader cannot load a career into the game.
-- [ ] **Missing** · [Editor](../../../app.js#L732) character and nationality fields. Check allowed values, persistence and effects independently.
+- [x] [Eight named browser careers](build-255.md) with separate load and delete controls.
+- [x] Character and nationality persist as editor text. Their original gameplay effects are unverified.
+- [ ] **Missing** · Import and export of DOS careers.
 
 ## Players, staff and transfers
 

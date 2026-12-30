@@ -96,14 +96,14 @@
     { label: "Ground Improvements", expenditure: ["groundImprovements"] },
     { label: "Merchandise & Catering", income: ["merchandiseCatering"] },
     { label: "Bank Loan", income: ["bankLoanReceived"], expenditure: ["bankLoanRepaid"] },
-    { label: "Loan & OD Interest", expenditure: ["loanInterest"] },
+    { label: "Bank Interest", income: ["depositInterest"], expenditure: ["loanInterest"] },
     { label: "Miscellaneous", income: ["miscellaneousIncome"], expenditure: ["miscellaneousExpense"] }
   ];
   const LEDGER_KEYS = [
     "gateReceipts", "seasonTicketSales", "transferFees", "playerWages",
     "playerBonusFines", "otherWages", "sponsorship", "advertising",
     "tvAppearances", "groundImprovements", "merchandiseCatering",
-    "bankLoanReceived", "bankLoanRepaid", "loanInterest",
+    "bankLoanReceived", "bankLoanRepaid", "loanInterest", "depositInterest",
     "miscellaneousIncome", "miscellaneousExpense"
   ];
   const SQUAD_CACHE = new Map();
@@ -302,6 +302,10 @@
       const idx = staff[key].indexOf(id);
       if (idx >= 0) {
         staff[key].splice(idx, 1);
+        delete game.staffTerms?.[id];
+        delete game.scouting?.[id];
+        for (const [pid,assigned] of Object.entries(game.coachAssignments || {}))
+          if (assigned===id) delete game.coachAssignments[pid];
         return { ok: true, coach: staffById(id) };
       }
     }
@@ -2074,12 +2078,7 @@
     playCupRound(game,cup,m);
     const bet=settlePhone(game,m,date);
     const isHome=m.homeId===game.teamId, fin=game.finances;
-    const prices=game.ticketPrices||{};
-    const price=Math.round(((prices.terraces?.Cup??16)*2+(prices.coveredTerraces?.Cup??18)
-      +(prices.seating?.Cup??21)*2+(prices.coveredSeating?.Cup??24))/6);
-    const fill=clamp(0.86+(game.confidence.fanMorale-75)/500-(price-20)*0.012,0.3,1);
-    const attendance=isHome?Math.round(groundCapacity(game.ground)*fill):0;
-    const gateReceipts=attendance*price;
+    const {attendance,receipts:gateReceipts}=isHome ? homeGate(game,"Cup") : {attendance:0,receipts:0};
     if(gateReceipts) {
       fin.balance+=gateReceipts;
       recordTransaction(game,"gateReceipts",gateReceipts);
@@ -2928,6 +2927,7 @@
     const f = normalizeFinance(game);
     const amt = Math.round(Number(amount) || 0);
     if (amt <= 0) return { ok: false, error: "Enter a positive loan amount" };
+    if (!f.loan || !f.loanMonths) f.loanMonths=48;
     f.loan = Math.round((Number(f.loan) || 0) + amt);
     f.balance = Math.round((Number(f.balance) || 0) + amt);
     recordTransaction(game, "bankLoanReceived", amt);
@@ -3257,26 +3257,22 @@
   // players (<=27) with an attribute <=50 gain 0..2, otherwise 0..1, capped
   // at 99. The clone stores the increments as per-player state boosts so the
   // change feeds straight back into roleRatingFor/teamPower.
-  function applyYouthDevelopment(game, rng) {
-    const week = game.currentRound;
-    if (week !== 12 && week !== 24 && week !== 36) return [];
-    const leagueTeams = new Set([...game.divisions.flat(),...game.leagueIds]);
-    const improved = [];
-    for (const p of DATA.players) {
-      if (!p || !Number.isFinite(p.age) || p.age >= 33) continue;
-      if (!leagueTeams.has(p.club)) continue;
-      const idx = Math.floor(rng() * 5);
-      const base = p.attrs && Number.isFinite(p.attrs[idx]) ? p.attrs[idx] : 0;
-      const cap = Math.floor(rng() * ((base > 50 || p.age > 27) ? 2 : 3));
-      if (cap <= 0) continue;
-      const st = ensurePlayerState(game, p.id);
-      const currentBoost = Number(st.attrBoosts[idx]) || 0;
-      const nextBoost = Math.min(99 - base, currentBoost + cap);
-      if (nextBoost <= currentBoost) continue;
-      st.attrBoosts[idx] = nextBoost;
-      if (p.club === game.teamId) improved.push(p);
+  // The DOS automatic development pass is for unmanaged English clubs.
+  function applyYouthDevelopment(game,rng) {
+    if (![12,24,36].includes(game.currentRound)) return;
+    const clubs=new Set(game.divisions.flat());
+    clubs.delete(game.teamId);
+    for (const p of DATA.players.concat(game.newPlayers || [])) {
+      const st=game.playerState[p.id];
+      if (!clubs.has(p.club) || st?.leftClub || st?.loan || playerAge(p,game)>=33) continue;
+      const idx=Math.floor(rng()*5);
+      const current=playerAttr(p,idx,0,st);
+      const gain=Math.floor(rng()*((current>50 || playerAge(p,game)>27) ? 2 : 3));
+      if (gain && current<99) {
+        const boosts=ensurePlayerState(game,p.id).attrBoosts;
+        boosts[idx]=(boosts[idx] || 0)+Math.min(99-current,gain);
+      }
     }
-    return improved;
   }
 
   function playerAge(player, game) {
@@ -3402,7 +3398,7 @@
     const target = clubs[teamId] || defaults;
     const former = clubs[old] = {};
     // The global player registry, league tables, fixtures and cups stay in place.
-    for (const key of ["finances","ground","staff","staffTerms","training","tactics","ticketPrices",
+    for (const key of ["finances","ground","staff","staffTerms","training","coachAssignments","trainingCamp","lastTraining","tactics","ticketPrices",
       "scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","transferHistory","trophies"]) {
       if (game[key] != null) former[key] = game[key];
       if (target[key] != null) game[key] = target[key];
@@ -3492,7 +3488,7 @@
     game.archive = copy([...oldGame.archive,summary]);
     game.trophies=copy(oldGame.trophies||[]);
     initCups(game,summary);
-    for (const key of ["rigging","managerName","customData","ticketPrices","scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","managerSalary"]) {
+    for (const key of ["coachAssignments","shirtOffer","rigging","managerName","customData","ticketPrices","scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","managerSalary"]) {
       if (oldGame[key]!=null) game[key]=copy(oldGame[key]);
     }
     const carriedState = {};
@@ -3676,38 +3672,82 @@
     return c;
   }
 
-  // Weekly individual-training progression tied to the training focus chosen
-  // on the Individual Training screen (General/Fitness/Tactics/Attack/Defence).
-  function applyTrainingDevelopment(game, rng) {
-    const plans = game.training || {};
-    const focusAttrs = {
-      General: [7],
-      Fitness: [4],
-      Tactics: [2],
-      Attack: [3, 2],
-      Defence: [1, 8]
-    };
-    let improved = 0;
-    for (const p of getSquad(game.teamId, 30, game)) {
-      const focus = plans[p.id] || plans[String(p.id)] || "General";
-      if (playerAge(p, game) > 32) continue;
-      if (rng() >= 0.06) continue;
-      const drills=Object.values(game.teamTrainingPlan || {}).filter(d=>d && d!=="Free Time" && d!=="Individual");
-      const drill=drills.length && focus==="General" ? drills[(p.id+game.currentRound)%drills.length] : null;
-      const pool = drill ? ({
-        "Fitness/Physical":[4,6,9], Defending:[1,6], Offside:[1,7], Passing:[2], "Long Ball":[2],
-        "Ball Skills":[8], "Solo Runs":[4,8], Attacking:[3,4], Penalties:[3], "Free Kicks":[2,3]
-      }[drill] || [2,7]) : focusAttrs[focus] || focusAttrs.General;
-      const idx = pool[Math.floor(rng() * pool.length)];
-      const base = Number((p.attrs || [])[idx]) || 0;
-      const st = ensurePlayerState(game, p.id);
-      const cur = base + (Number(st.attrBoosts[idx]) || 0);
-      if (cur >= 99) continue;
-      st.attrBoosts[idx] = (Number(st.attrBoosts[idx]) || 0) + 1;
-      improved++;
-    }
-    return improved;
+  const DRILLS = {
+    Corners:[2,8], "Free Kicks":[2,3], "5-A-Side":[2,8,9], "Fitness/Physical":[4,6,9],
+    Penalties:[3], "Ball Skills":[8], Offside:[1,7], "Solo Runs":[4,8], Passing:[2],
+    "Long Ball":[2], Defending:[1,6], Attacking:[3,4], Moves:[2,7], "Set Pieces":[2,3]
+  };
+  const FOCUS = {General:[7], Fitness:[4,6], Tactics:[2,7], Attack:[3,2], Defence:[1,8]};
+  const CAMP_VENUES = [
+    {name:"Largs",country:"Scotland",cost:25000,climate:"Cool"},
+    {name:"St George's Park",country:"England",cost:30000,climate:"Mild"},
+    {name:"La Manga",country:"Spain",cost:40000,climate:"Warm"},
+    {name:"Toulon",country:"France",cost:35000,climate:"Sunny"},
+    {name:"Davos",country:"Switzerland",cost:45000,climate:"Alpine"}
+  ];
+
+  function bookCamp(game,index,intensity) {
+    const venue=CAMP_VENUES[index], level=["Light","Medium","Intense"].indexOf(intensity);
+    if (!venue || level<0) return {error:"Choose a training camp"};
+    if (game.trainingCamp) return {error:"A camp is already booked for next week"};
+    if (game.currentRound>=game.fixtures.length) return {error:"The season is over"};
+    const cost=venue.cost*(1+level/2);
+    if (cost>cashAvailable(game)) return {error:"Insufficient funds for this camp"};
+    game.finances.balance-=cost;
+    recordTransaction(game,"miscellaneousExpense",cost);
+    game.finances.seasonProfit=ledgerTotals(game.finances.ledger.season).profitLoss;
+    game.trainingCamp={venue:venue.name,intensity,cost};
+    return game.trainingCamp;
   }
+
+  function trainingCoach(game,p) {
+    const ids=game.staff.coaches;
+    if (!ids.length) return null;
+    const id=game.coachAssignments?.[p.id];
+    return staffById(ids.includes(id) ? id : ids[p.id%ids.length]);
+  }
+
+  function drillRating(game,name) {
+    const skills=DRILLS[name];
+    const squad=getSquad(game.teamId,0,game);
+    if (!skills || !squad.length) return 0;
+    let total=0;
+    for (const p of squad) for (const i of skills)
+      total+=playerAttr(p,i,0,game.playerState[p.id]);
+    return Math.round(total/(skills.length*squad.length));
+  }
+
+  // Coaching, workload and recovery weights are estimates. One league
+  // round consumes one plan, regardless of extra cup games or friendlies.
+  function applyTrainingDevelopment(game,rng) {
+    const sessions=Object.values(game.teamTrainingPlan || {}).filter(d=>DRILLS[d] || d==="Individual");
+    const load=game.teamTrainingPlan ? sessions.length : 18;
+    const camp=game.trainingCamp;
+    const gains=[];
+    for (const p of getSquad(game.teamId,0,game)) {
+      const st=ensurePlayerState(game,p.id);
+      if (st.injuredWeeks>0) continue;
+      const coach=trainingCoach(game,p);
+      const focus=game.training[p.id] || "General";
+      const rest=load===0 ? 4 : -Math.max(0,Math.floor((load-18)/5));
+      st.condition=clamp(st.condition+rest+({Light:6,Medium:0,Intense:-4}[camp?.intensity] || 0),10,100);
+      if (playerAge(p,game)>32) continue;
+      const chance=(0.03+(coach?.ability || 0)*0.00055)*Math.min(load/18,1.5)
+        + ({Light:0.01,Medium:0.10,Intense:0.16}[camp?.intensity] || 0);
+      if (rng()>=chance) continue;
+      const drill=sessions[Math.floor(rng()*sessions.length)];
+      const pool=camp ? FOCUS[{Light:"General",Medium:"Tactics",Intense:"Fitness"}[camp.intensity]] :
+        focus==="General" && DRILLS[drill] ? DRILLS[drill] : FOCUS[focus] || FOCUS.General;
+      const idx=pool[Math.floor(rng()*pool.length)];
+      if (playerAttr(p,idx,0,st)>=99) continue;
+      st.attrBoosts[idx]=(st.attrBoosts[idx] || 0)+1;
+      gains.push({id:p.id,idx});
+    }
+    game.lastTraining={round:game.currentRound,gains,camp};
+    delete game.trainingCamp;
+    return gains;
+  }
+
 
   // English DOS v1.07, AI sale dialogue at 0x2c4c0. Keep the unrounded
   // amount for the next attempt, but display and settle three significant digits.
@@ -3940,6 +3980,7 @@
       if (game.tactics[key]===p.id) delete game.tactics[key];
     }
     delete game.training[p.id];
+    delete game.coachAssignments?.[p.id];
     for (const table of [game.tactics.individualInstructions,game.tactics.marks]) {
       if (table) delete table[p.id];
     }
@@ -3978,6 +4019,73 @@
     (game.boardWeeks ||= {})[id]=a.groupA[0];
     return true;
   }
+
+  // Area prices come from the ticket desk. Demand is estimated separately
+  // for each area. Season passes reserve a seat at league games only.
+  const TICKET_DEFAULTS={
+    terraces:{League:12,Cup:16,Season:18}, coveredTerraces:{League:14,Cup:18,Season:20},
+    seating:{League:16,Cup:21,Season:24}, coveredSeating:{League:18,Cup:24,Season:27},
+    boxes:{League:50,Cup:66,Season:75}, school:{League:10,Cup:10,Season:10}
+  };
+
+  function homeGate(game,competition) {
+    const f=game.finances, league=competition==="League";
+    const prices=game.ticketPrices||{};
+    const price=(area,comp)=>clamp(Math.round(prices[area]?.[comp]??TICKET_DEFAULTS[area][comp]),0,500);
+    const capacity={terraces:0,coveredTerraces:0,seating:0,coveredSeating:0,boxes:0};
+    for (const stand of game.ground.stands) {
+      if (!stand?.cap || stand.flags & STAND_FLAG.BUILDING) continue;
+      const covered=stand.flags & STAND_FLAG.COVERED;
+      const area=standMode(stand)==="terrace" ? (covered?"coveredTerraces":"terraces") :
+        (covered?"coveredSeating":"seating");
+      const boxes=stand.flags & STAND_FLAG.BOXES ? Math.floor(stand.cap/20) : 0;
+      capacity[area]+=stand.cap-boxes;
+      capacity.boxes+=boxes;
+    }
+    const first=league && !f.seasonTickets;
+    if (first) f.seasonTickets={};
+    const morale=(game.confidence.fanMorale-75)/500;
+    const demand=(league ? .65+teamById(game.teamId).ratingA*.015 : .86)+morale;
+    let attendance=0,receipts=0,passes=0,free=price("school",competition);
+    for (const [area,cap] of Object.entries(capacity)) {
+      if (first) {
+        const rate=price(area,"Season");
+        const count=rate ? Math.floor(cap*clamp(.15+morale-(rate-TICKET_DEFAULTS[area].Season)*.002,0,.4)) : 0;
+        f.seasonTickets[area]=count;
+        passes+=count*rate;
+      }
+      const reserved=league ? Math.min(f.seasonTickets[area]||0,cap) : 0;
+      const tickets=area==="boxes" ? 0 : Math.min(free,cap-reserved);
+      free-=tickets;
+      const rate=price(area,competition);
+      const fill=clamp(demand-(rate-TICKET_DEFAULTS[area][competition])*.012,0,1);
+      const paying=clamp(Math.round(cap*fill)-reserved-tickets,0,cap-reserved-tickets);
+      attendance+=reserved+tickets+paying;
+      receipts+=paying*rate;
+    }
+    f.lastAttendance=attendance;
+    f.ticketIncome=receipts;
+    f.lastTicketPrice=attendance ? Math.round(receipts/attendance) : 0;
+    (f.gates ||= []).push({attendance,receipts,competition});
+    return {attendance,receipts,passes};
+  }
+
+  function staffPayroll(game,date) {
+    let wages=0;
+    for (const id of Object.values(game.staff).flat()) {
+      const terms=game.staffTerms?.[id];
+      const member=staffById(id);
+      if (!member) continue;
+      if (terms?.expires && terms.expires<=date) {
+        fireStaff(game,id);
+        game.news.unshift({date,headline:member.name+" leaves the club",body:"Staff contract expired."});
+        continue;
+      }
+      wages+=terms?.wage ?? staffWage(member);
+    }
+    return wages;
+  }
+
 
   function weeklySponsors(game,ledger) {
     if (game.advertAssistant) {
@@ -4303,20 +4411,16 @@
     ensureGround(game);
     normalizeFinance(game);
     const rates = interestRates(game);
-    let gateBase = 0;
+    let gateBase = 0, seasonSales = 0;
     let gate = 0;
     let attendance = 0;
     let facilityIncome = 0;
     const facilityLines = [];
     if (isHome) {
-      const capacity = groundCapacity(game.ground);
-      const ratingA = Number(selected.ratingA) || 10;
-      const ticketPrice = clamp(Number(fin.ticketPrice) || 18, 5, 60);
-      const fanMorale = game.confidence ? Number(game.confidence.fanMorale) : 75;
-      const fill = clamp(0.65 + ratingA * 0.015 + (fanMorale - 75) / 500 - (ticketPrice - 18) * 0.012, 0.35, 0.99);
-      attendance = Math.min(capacity, Math.round(capacity * fill));
-      gateBase = Math.round(attendance * ticketPrice + ratingA * 8000);
-      fin.lastTicketPrice = ticketPrice;
+      const sales=homeGate(game,"League");
+      attendance=sales.attendance;
+      gateBase=sales.receipts;
+      seasonSales=sales.passes;
       const fac = groundMatchdayIncome(game.ground, attendance,true);
       facilityIncome = fac.total;
       facilityLines.push(...fac.lines);
@@ -4325,7 +4429,7 @@
       gate = 35000;
     }
     fin.lastGate = gate;
-    fin.lastAttendance = attendance;
+    if (isHome) fin.lastAttendance = attendance;
     fin.lastFacilityIncome = facilityIncome;
     fin.lastFacilityLines = facilityLines;
     const roundLedger = emptyLedger();
@@ -4333,6 +4437,7 @@
     weeklySponsors(game,roundLedger);
     if (isHome) {
       roundLedger.gateReceipts = gateBase;
+      roundLedger.seasonTicketSales = seasonSales;
       roundLedger.merchandiseCatering = facilityIncome;
     } else {
       roundLedger.tvAppearances = 35000;
@@ -4343,7 +4448,24 @@
     fin.weeklyWages = Math.round(wageBill);
     roundLedger.playerWages = Math.round(wageBill);
     roundLedger.playerBonusFines = winPayment(game,selectedMatch);
-    roundLedger.otherWages = 0;
+    roundLedger.otherWages = staffPayroll(game,fixture.date);
+    for (const p of getSquad(game.teamId,0,game)) {
+      const st=game.playerState[p.id];
+      if (!st?.loan && (st?.contractWeeks===0 || st?.youthIntake===game.season)) {
+        const pay=weeklyPay(game,p);
+        roundLedger.playerWages-=pay;
+        roundLedger.otherWages+=pay;
+      }
+    }
+    roundLedger.depositInterest=Math.round(Math.max(0,fin.deposit)*rates.deposit/5200);
+    const month=fixture.date.slice(0,7);
+    if (fin.loan>0 && fin.loanMonths>0 && fin.lastLoanMonth!==month) {
+      const instalment=Math.ceil(fin.loan/fin.loanMonths);
+      fin.lastLoanMonth=month;
+      fin.loan-=instalment;
+      fin.loanMonths--;
+      roundLedger.bankLoanRepaid=instalment;
+    }
     roundLedger.loanInterest = (Number(fin.loan) > 0 ? Math.round(Number(fin.loan) * rates.loan / 100 / 52) : 0) +
       (Number(fin.balance) < 0 ? Math.round(-Number(fin.balance) * rates.overdraft / 100 / 52) : 0);
     const roundTotals = ledgerTotals(roundLedger);
@@ -4352,6 +4474,11 @@
     fin.ledger.week = mergeLedgers(fin.ledger.pending, roundLedger);
     fin.ledger.pending = emptyLedger();
     addLedgerInto(fin.ledger.season, roundLedger);
+    if (fin.balance+fin.deposit < -100000) {
+      if (!(fin.bankWarnings%4) || !fin.bankWarnings) game.news.unshift({date:fixture.date,
+        headline:"Bank warning",body:"Current and deposit balances are more than £100,000 in deficit. Visit the bank."});
+      fin.bankWarnings=(fin.bankWarnings||0)+1;
+    } else fin.bankWarnings=0;
     fin.weekProfit = ledgerTotals(fin.ledger.week).profitLoss;
     fin.seasonProfit = ledgerTotals(fin.ledger.season).profitLoss;
 
@@ -4409,7 +4536,7 @@
       bet,winBonusPaid:roundLedger.playerBonusFines,
       livePlayed: !!selectedMatch.live,
       attendance: attendance || 0,
-      gateReceipts: gate || 0,
+      gateReceipts: gateBase, facilityIncome,
       isHome,
       outcome: selectedOutcome ? selectedOutcome.outcome : null,
       scoreline: selectedOutcome ? selectedOutcome.scoreline : null
@@ -4439,16 +4566,16 @@
     syncDivisions(game);
     progressCups(game);
     const devRng = mulberry32((Math.imul(game.currentRound, 4099) ^ hashSeed(game.teamId, game.seed)) >>> 0);
-    const developed = applyYouthDevelopment(game, devRng);
-    applyTrainingDevelopment(game, devRng);
+    applyYouthDevelopment(game, mulberry32(hashSeed(307,game.seed ^ game.currentRound)));
+    const developed=applyTrainingDevelopment(game,mulberry32(hashSeed(game.teamId,game.seed ^ game.currentRound ^ 0x255)));
     processTransferMarket(game, devRng);
     processCpuTransfers(game);
     progressLoans(game);
-    if (developed.length) {
+    if (developed.length && game.lastTraining.camp) {
       game.news.unshift({
         date: fixture.date,
         headline: `${selected.name} training: players improve`,
-        body: `${developed.length} young player${developed.length === 1 ? "" : "s"} at ${selected.name} improved an attribute in the original 12-week development cycle.`
+        body: developed.map(({id})=>playerById(id,game).surname).join(", ")+" improved at "+game.lastTraining.camp.venue+"."
       });
       if (game.news.length > 12) game.news.length = 12;
     }
@@ -4546,7 +4673,9 @@
         if (st.injuredWeeks === 0) {
           // Original injury-phase routine has a relapse/return roll at the
           // end of the scheduled weeks; 1/3 relapse for a short extra spell.
-          if (injuryRng() < 1 / 3) {
+          const own=playerById(key,game)?.club===game.teamId;
+          const physio=own && game.staff.physios.length ? staffById(game.staff.physios[0]) : null;
+          if (injuryRng() < (own ? 0.42-(physio?.ability||0)*0.002 : 1/3)) {
             st.injuredWeeks = 1 + Math.floor(injuryRng() * 3);
             st.injuryPhase = 4;
           } else {
@@ -4590,7 +4719,7 @@
     getLineup,
     getStaff,
     staffById,
-    staffWage,
+    staffWage, trainingCoach, drillRating, CAMP_VENUES, bookCamp,
     availableStaff,
     hireStaff,
     fireStaff,
@@ -4606,7 +4735,7 @@
     stadiumTemplateIndex,
     createGround,
     ensureGround,
-    groundCapacity,
+    groundCapacity, TICKET_DEFAULTS,
     standOptions,
     applyStandChange,
     applyFacilityBuild,

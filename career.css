@@ -17,3 +17,11 @@
 .career-panel button:hover, .career-panel button:focus-visible { background: #966300; }
 html[data-mode="hd"] .career-panel { background: linear-gradient(#1b354e, #06101a); border-color: #efc96a; }
 html[data-mode="hd"] .career-panel .career-row button { background: #155e85; }
+
+.slot-controls {display:flex;justify-content:space-between;margin:20px 0 8px;gap:12px;font:30px Arial,sans-serif}
+.slot-controls label {display:flex;gap:12px;align-items:center;color:#ffdd79}
+.slot-controls :is(input,select) {border:2px solid #deb548;background:#142b4e;color:white;font:30px Arial,sans-serif;width:379px;padding:8px}
+.slot-note {font:28px Arial,sans-serif;text-align:center;color:#ffe4ae}
+.dos-editor .dos-player:has(.player-bio) {height:278px}
+.dos-editor .dos-player:has(.player-bio) .dos-blue {bottom:10px}
+.team-notes button[data-action="nextCoach"] {margin:6px auto;display:block}

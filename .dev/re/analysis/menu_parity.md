@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [255](build-255.md) | Training, accounts and saves | Coaching, camp expenses, wages, loan payments, passes and eight named careers |
 | [254](build-254.md) | CPU transfers and tribunals | Squad changes, fee settlement, fax warning and SERRATEXT page 440 |
 | [253](build-253.md) | Manager careers | Renewal, outside offers, dismissal, resignation, retirement and promotion |
 | [252](build-252.md) | DOS compatibility checklist | Original screens, executable, saves and browser rules |

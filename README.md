@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 254 · 1996/97 season · English interface**
+**Build 255 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -13,7 +13,7 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 
 ## Feature status
 
-**[Transfer market · Build 254](.dev/re/analysis/build-254.md)** adds deals between computer clubs and compensation tribunals for out-of-contract players in both graphics modes. See the [DOS compatibility checklist](.dev/re/analysis/build-252.md) for remaining differences.
+**[Build 255](.dev/re/analysis/build-255.md)** adds coach assignments, camp costs, matchday ticket sales, staff payroll and eight named browser saves. See the [DOS compatibility checklist](.dev/re/analysis/build-252.md) for remaining differences.
 
 You can start a single-manager career, play multiple seasons and save your progress. The tables below distinguish working browser features from rules still being compared with the English DOS v1.07 release.
 
@@ -44,14 +44,14 @@ Each row describes a complete, tested sequence. The scope is the sequence shown 
 
 ### Still missing
 
-- **Multiple managers and save slots** — The browser supports one active manager and one local career slot. DOS save import and export are unavailable. The research utilities read files separately.
-- **Player editor** — Character and nationality are unavailable in the editor.
+- **Multiple managers** — Only one manager controls a club in the current career.
+- **DOS saves** — The browser cannot import or export DOS save files.
 
 The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behind these assessments. [Navigation coverage](.dev/re/analysis/build-232.md) counts observed actions and does not measure overall completion.
 
 ## Screenshots
 
-The launcher comes from build 254 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 255 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | HD kick-off | HD live match |
 | :---: | :---: |
@@ -70,7 +70,7 @@ The launcher comes from build 254 and the match views from build 248. The HD off
 | [![Isometric view of Altrincham’s stadium](docs/screenshots/ground.png)](docs/screenshots/ground.png) | [![Sunderland and Wimbledon bids for Fernando Nelson](docs/screenshots/transfer-offers.png)](docs/screenshots/transfer-offers.png) |
 
 <details>
-<summary>View the build 254 main menu</summary>
+<summary>View the build 255 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -130,7 +130,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 - **Resume a career** — Choose either graphics mode, then **Load Old Game** in the same browser profile at the same address.
 
 > [!WARNING]
-> The game stores one career in browser local storage under `usm2-hd-save`. Saving again overwrites that slot. Clearing site data deletes the save. The browser keeps separate saves for `localhost` and `127.0.0.1`, and for different port numbers.
+> Slot 1 uses `usm2-hd-save` in localStorage. Slots 2–8 use IndexedDB. All saves belong to this browser profile and site address. Clearing site data deletes them.
 
 ## Source code
 
@@ -147,7 +147,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 18 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 19 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

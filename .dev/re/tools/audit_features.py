@@ -7,7 +7,7 @@ import sys
 
 TOOLS = Path(__file__).resolve().parent
 SUITES = (
-    "rooms building_rules scouts transfers sales market cup_rules extratime_rules "
+    "rooms building_rules development scouts transfers sales market cup_rules extratime_rules "
     "friendly_rules board_rules talk_rules phone_rules live_rules "
     "possession_rules throwins setpieces match_reports manager"
 ).split()

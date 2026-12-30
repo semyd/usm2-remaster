@@ -111,6 +111,59 @@
 
   const SAVE_KEY = "usm2-hd-save";
 
+  // Preserve the original storage key for slot one. Larger careers use
+  // IndexedDB to avoid sharing the small localStorage quota.
+  const slotNumbers = Array.from({length:8},(_,i)=>i+1);
+  const slotCache = new Map();
+  let slotsReady=false, slotError=false, slotBusy=false;
+  function accessSlots(write,operation) {
+    return new Promise((resolve,reject)=>{
+      const open=indexedDB.open("usm2-careers",1);
+      open.onupgradeneeded=()=>open.result.createObjectStore("careers");
+      open.onerror=()=>reject(open.error);
+      open.onblocked=()=>reject(new Error("Database blocked"));
+      open.onsuccess=()=>{
+        const db=open.result;
+        try {
+          const tx=db.transaction("careers",write?"readwrite":"readonly");
+          const request=operation(tx.objectStore("careers"));
+          tx.oncomplete=()=>resolve(request.result);
+          tx.onabort=()=>reject(tx.error);
+        } catch(error) {reject(error);}
+        finally {db.close();}
+      };
+    });
+  }
+
+  function cacheSave(slot,raw) {
+    if (!raw) {slotCache.delete(slot);return;}
+    const g=JSON.parse(raw);
+    const date=(g.lastMatch||g.fixtures?.[0])?.date;
+    const name=g.saveName||g.managerName||"Manager";
+    const team=g.customData?.teams?.[g.teamId]?.name || Engine.teamById(g.teamId)?.name || "";
+    slotCache.set(slot,{raw,name,cells:[slot+". "+name,team,date?Engine.formatDate(date):""]});
+  }
+
+  function loadSlots() {
+    try {cacheSave(1,localStorage.getItem(SAVE_KEY));} catch {slotCache.delete(1);}
+    return accessSlots(false,store=>store.getAll()).then(records=>{
+      for(const row of records) {
+        try {cacheSave(row.slot,row.raw);} catch {console.warn("Unreadable career slot",row.slot);}
+      }
+    }).catch(()=>{slotError=true;}).finally(()=>{
+      slotsReady=true;
+      if (state.modal==="loadGameClassic" || state.modal==="save") renderOverlay();
+    });
+  }
+
+  async function writeSlot(slot,raw) {
+    if (slot===1) {
+      if (raw) localStorage.setItem(SAVE_KEY,raw);
+      else localStorage.removeItem(SAVE_KEY);
+    } else await accessSlots(true,store=>raw?store.put({slot,raw},slot):store.delete(slot));
+    cacheSave(slot,raw);
+  }
+
   function readSavedGame() {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
@@ -130,7 +183,7 @@
     teamId: initialTeamId,
     tool: "",
     game: savedGame ? savedGame : Engine.createGame(DATA.defaultTeam),
-    savedGame,
+    savedGame, saveSlot:1, selectedSlot:1,
     tacticSlot: 0,
     startStep: "menu",
     playerCount: 1,
@@ -657,7 +710,7 @@
   // existing team and player object references when changing data sets.
   const CUSTOM_KEY = "usm2-custom-data-v1";
   const originalTeams = DATA.teams.map(t => ({name:t.name, manager:t.manager, stadium:t.stadium}));
-  const originalPlayers = DATA.players.map(p => ({first:p.first, surname:p.surname, age:p.age, attrs:p.attrs.slice()}));
+  const originalPlayers = DATA.players.map(p => ({first:p.first, surname:p.surname, age:p.age, nationality:p.nationality||p.nat||"", character:p.character||"", attrs:p.attrs.slice()}));
   let custom = {teams:{},players:{}};
   let editDraft = null;
   let editingPlayer = null;
@@ -690,6 +743,8 @@
       const fields = {
         first:cleanLabel(change.first,original.first,13),
         surname:cleanLabel(change.surname,original.surname,13),
+        nationality:cleanLabel(change.nationality,original.nationality,13),
+        character:cleanLabel(change.character,original.character,13),
         age:Number.isInteger(change.age) && change.age>=15 && change.age<=50 ? change.age : original.age,
         attrs:original.attrs.map((v,j) => {
           const value = change.attrs?.[j];
@@ -729,7 +784,7 @@
           <button class="dos-arrow" data-action="adjustPlayer" data-delta="1" aria-label="Increase ${name}">▶</button>
         </span></div>`).join("")}
       </div>
-      <div class="dos-unavailable">Character &amp; nationality unavailable</div>
+      <div class="dos-edit-grid player-bio"><label>Character ${input("character")}</label><label>Nationality ${input("nationality")}</label></div>
       <button class="dos-blue" data-action="acceptPlayer">OK</button>
     </div>`;
   }
@@ -762,16 +817,17 @@
   }
 
   function careerList() {
-    const saved = state.savedGame;
-    const fixture = saved && (saved.lastMatch || saved.fixtures?.[0]);
-    const cells = saved ? [saved.managerName || "Manager", cleanLabel(saved.customData?.teams?.[saved.teamId]?.name,originalTeams[saved.teamId]?.name || ""), fixture?.date ? Engine.formatDate(fixture.date) : ""] : [];
+    const saved=slotCache.get(state.selectedSlot);
+    const cells=saved?.cells || [];
     const columns = items => items.map(text => '<span>' + esc(text) + '</span>').join("");
     const disabled = saved && state.saveSelected ? "" : "disabled";
     return `<div class="dos-start"><div class="dos-panel dos-load">
       <div class="dos-heading">Load Game</div>
       <div class="dos-columns">${columns(["Game Name", "Team", "Date"])}</div>
       <div class="dos-columns dos-fields">${columns(state.saveSelected && saved ? cells : ["","",""])}</div>
-      <div class="dos-saves">${saved ? `<button class="dos-columns" data-action="selectSave" aria-pressed="${!!state.saveSelected}">${columns(cells)}</button>` : ""}</div>
+      <div class="dos-saves">${slotNumbers.filter(n=>slotCache.has(n)).map(n=>
+        `<button class="dos-columns" data-action="selectSave" data-slot="${n}" aria-pressed="${!!state.saveSelected && n===state.selectedSlot}">${columns(slotCache.get(n).cells)}</button>`).join("")}
+        ${slotError?"Additional slots unavailable":""}</div>
       <div class="dos-load-buttons">
         <button class="dos-blue" data-action="confirmLoadGame" ${disabled}>Load</button>
         <button class="dos-blue" data-action="deleteSavePrompt" ${disabled}>Delete</button>
@@ -2153,7 +2209,7 @@
     }
     const selected = squad.find(p=>p.id === (training ? state.trainingSelected : state.teamSelSelected)) || squad[0];
     if (!training && selected) state.teamSelSelected = selected.id;
-    const coach = Engine.staffById(Engine.getStaff(game).coaches?.[0]);
+    const coach = selected && Engine.trainingCoach(game,selected);
     const cols = ["KP","TA","PS","SH","PC","TH","ST","IN","BC","FT","PP"];
     const cells = values => values.map(v=>`<span>${esc(String(v))}</span>`).join("");
     const chart = training ? null : state.teamChart;
@@ -2170,7 +2226,7 @@
         ${squad.map(p=>{
           const st = game.playerState?.[p.id] || {};
           const name = p.surname+", "+(training ? p.first?.[0] || "" : p.first);
-          const attrs = cols.map((_,i)=>p.attrs?.[i] ?? 0);
+          const attrs = cols.map((_,i)=>i===5 ? st.condition??100 : (p.attrs[i]||0)+(st.attrBoosts?.[i]||0));
           const focus = game.training?.[p.id] || "General";
           const values = training ? [name,...attrs.slice(0,7),attrs[8],attrs[9]] : [numbers.get(p.id),name,...attrs,ageOf(p)];
           const status = st.injuries || st.injuredWeeks ? "Injured" : st.suspendedWeeks ? "Suspended" : role(p);
@@ -2182,7 +2238,8 @@
       </div>
       ${training ? `<div class="team-notes">
         ${coach ? `<button data-action="staffProfile" data-id="${coach.id}">${esc(coach.name)}</button>` : ""}
-        <div>Notes</div>
+        ${coach && game.staff.coaches.length>1 ? '<button data-action="nextCoach">Next Coach</button>' : ""}
+        <div>${selected && game.lastTraining?.gains?.some(g=>g.id===selected.id) ? "Improved +1" : "Notes"}</div>
         ${selected ? `<button data-action="trainingPlayerDetail" data-player="${selected.id}">${esc(selected.first+" "+selected.surname)}</button>` : ""}
       </div>` : `<button class="team-print" data-action="teamSelPrint">Print</button><button class="team-sort" data-action="teamSelSort">Sort</button>`}
       <div class="team-actions">${controls.map(([action,label])=>`<button data-action="${action}">${label}</button>`).join("")}</div>
@@ -2213,7 +2270,7 @@
     });
     // Less experienced scouts estimate priorities less accurately.
     // A fixed error per player keeps repeat clicks consistent.
-    const score = p => d.skills.reduce((sum,k,i) => sum + (3-i)*Number(p.attrs[k] || 0),0)
+    const score = p => d.skills.reduce((sum,k,i) => sum + (3-i)*((p.attrs[k]||0)+(state.game.playerState[p.id]?.attrBoosts?.[k]||0)),0)
       + ((Math.imul(p.id+1,7919)+scout.id*37)%101-50)*(100-scout.ability)/100;
     pool.sort((a,b) => score(b)-score(a) || avg(b.attrs)-avg(a.attrs) || a.id-b.id);
     const p = pool[0];
@@ -3042,7 +3099,7 @@
     const game=state.game;
     const date=new Date((Engine.nextMatchDay(game) || game.fixtures.at(-1)).date);
     date.setUTCFullYear(date.getUTCFullYear()+3);
-    return longEnglishDate(date).split(" ").slice(1).map((part,i)=>i===1?part.slice(0,3):i===2?"'"+part.slice(-2):part).join(" ");
+    return {expires:date.toISOString().slice(0,10),until:Engine.formatDate(date.toISOString())};
   }
 
   function trainingStaffHtml() {
@@ -6277,14 +6334,7 @@
     { key: "school", label: "Free School Tickets", color: "#8fbf7a" }
   ];
   const TICKET_COMPS = ["League", "Cup", "Season"];
-  const TICKET_DEFAULT_PRICES = {
-    terraces: { League: 12, Cup: 16, Season: 18 },
-    coveredTerraces: { League: 14, Cup: 18, Season: 20 },
-    seating: { League: 16, Cup: 21, Season: 24 },
-    coveredSeating: { League: 18, Cup: 24, Season: 27 },
-    boxes: { League: 50, Cup: 66, Season: 75 },
-    school: { League: 10, Cup: 10, Season: 10 }
-  };
+  const TICKET_DEFAULT_PRICES=Engine.TICKET_DEFAULTS;
 
   function ticketPriceBook() {
     if (!state.game.ticketPrices || typeof state.game.ticketPrices !== "object") {
@@ -6514,32 +6564,40 @@
                   <strong>${mfont(String(v), "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.18 })}</strong>
                 </div>`).join("")}
               </div>
-              <div class="save-note readable-note">Saves one slot in browser localStorage under ${SAVE_KEY}. Saving overwrites the existing career slot.</div>
+              <div class="slot-controls">
+                <label>Slot <select id="saveSlot">${slotNumbers.map(n=>
+                  `<option value="${n}" ${n===state.saveSlot?"selected":""} ${n!==1 && (!slotsReady||slotError)?"disabled":""}>${n} · ${esc(slotCache.get(n)?.name||"Empty")}</option>`).join("")}</select></label>
+                <label>Name <input id="saveName" maxlength="20" value="${esc(state.game.saveName||state.managerName)}"></label>
+              </div>
+              <div class="slot-note">${slotCache.has(state.saveSlot)?"Saving replaces this slot only.":"Empty slot"}${slotError?" · Additional slots unavailable":""}</div>
             </div>
             <div class="save-footer">
               <button type="button" class="save-btn confirm" data-action="doSave">${mfont("Save / Overwrite", "#fff7e4", "newfont8", { scale: 1.15, tracking: 0.3 })}</button>
-              <button type="button" class="save-btn" data-action="deleteSavePrompt">${mfont("Delete", "#fff7e4", "newfont8", { scale: 1.15, tracking: 0.3 })}</button>
+              <button type="button" class="save-btn" data-action="deleteSavePrompt" ${slotCache.has(state.saveSlot)?"":"disabled"}>${mfont("Delete", "#fff7e4", "newfont8", { scale: 1.15, tracking: 0.3 })}</button>
               <button type="button" class="save-btn exit" data-action="closeModal">${mfont("Exit", "#fff7e4", "newfont8", { scale: 1.15, tracking: 0.3 })}</button>
             </div>
           </div>
         </div>`;
     }
     if (state.modal === "deleteSaveClassic") {
-      const date = state.game.lastMatch
-        ? Engine.formatDate(state.game.lastMatch.date)
-        : (state.game.fixtures[0] ? Engine.formatDate(state.game.fixtures[0].date) : "17 Aug 1996");
+      const row=slotCache.get(state.deleteSlot);
+      const target=JSON.parse(row.raw);
+      const clubName=row.cells[1];
+      const date = target.lastMatch
+        ? Engine.formatDate(target.lastMatch.date)
+        : (target.fixtures[0] ? Engine.formatDate(target.fixtures[0].date) : "17 Aug 1996");
       const cells = [
-        ["Team name", t.name],
-        ["Manager", state.managerName],
+        ["Team name", clubName],
+        ["Manager", target.managerName],
         ["Date", date],
-        ["Season / round", `${state.game.season || 1} · ${Math.min(state.game.currentRound + 1, state.game.fixtures.length)}`]
+        ["Season / round", `${target.season || 1} · ${Math.min(target.currentRound + 1, target.fixtures.length)}`]
       ];
       return `
         <div class="modal-backdrop">
           <div class="delete-save-classic">
-            <div class="delsv-head">${mfont("Delete Saved Game", "#ffd76a", "titlefnt", { scale: 1.45, tracking: 1.1, highlight: "#fff7e4", shadow: "#4a1200" })}</div>
-            <div class="delsv-name">${mfont(`${t.name} · ${state.managerName}`, "#fff7e4", "newfont8", { scale: 1.16, tracking: 0.24 })}</div>
-            <div class="delsv-meta">${mfont(`Season ${state.game.season || 1} · ${date}`, "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.16 })}</div>
+            <div class="delsv-head">${mfont("Delete Slot "+state.deleteSlot, "#ffd76a", "titlefnt", { scale: 1.45, tracking: 1.1, highlight: "#fff7e4", shadow: "#4a1200" })}</div>
+            <div class="delsv-name">${mfont(`${clubName} · ${row.name}`, "#fff7e4", "newfont8", { scale: 1.16, tracking: 0.24 })}</div>
+            <div class="delsv-meta">${mfont(`Season ${target.season || 1} · ${date}`, "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.16 })}</div>
             <div class="delsv-grid">
               ${cells.map(([k, v]) => `<div class="delsv-cell">
                 <span class="delsv-label">${mfont(k, "#ffd76a", "newfont8", { scale: 1.0, tracking: 0.18 })}</span>
@@ -8408,12 +8466,12 @@
       }
       const club = Engine.teamById(p.club);
       const ownPlayer = Number(p.club) === Number(currentTeam().id);
-      const attrs = p.attrs || [];
+      const attrs = playerCardAttrs(p);
       const pos = playerFilterPos(p);
       const statsRows = [
         ["Keeping", attrs[0]], ["Tackling", attrs[1]], ["Passing", attrs[2]], ["Shooting", attrs[3]],
         ["Pace", attrs[4]], ["Throwing", attrs[5]], ["Inspiration", attrs[7]], ["Ball Control", attrs[8]],
-        ["Stamina", attrs[6]], ["Fitness", attrs[9]], ["Age", ageOf(p)]
+        ["Stamina", attrs[6]], ["Fitness", attrs[9]], ["Age", ageOf(p)], ...(p.character?[["Character",p.character]]:[])
       ];
       const pstat = (state.game.playerState && state.game.playerState[p.id]) || {};
       const apps = Number(pstat.apps) || 0;
@@ -8942,13 +9000,7 @@
     }
     if (state.modal === "trainingCamp") {
       const t = currentTeam();
-      const venues = [
-        { name: "Largs", country: "Scotland", cost: 25000, climate: "Cool" },
-        { name: "St George's Park", country: "England", cost: 30000, climate: "Mild" },
-        { name: "La Manga", country: "Spain", cost: 40000, climate: "Warm" },
-        { name: "Toulon", country: "France", cost: 35000, climate: "Sunny" },
-        { name: "Davos", country: "Switzerland", cost: 45000, climate: "Alpine" }
-      ];
+      const venues=Engine.CAMP_VENUES;
       const intensities = [
         { name: "Light", focus: "General", note: "Recovery" },
         { name: "Medium", focus: "Tactics", note: "Teamwork" },
@@ -8960,7 +9012,7 @@
       const intensity = intensities[intIdx];
       const venue = venues[sel];
       const cost = Math.round(venue.cost * [1, 1.5, 2][intIdx]);
-      const booked = Array.isArray(state.trainingCamps) ? state.trainingCamps.length : 0;
+      const booked=state.game.trainingCamp ? 1 : 0;
       return `
         <div class="modal-backdrop">
           <div class="camp-classic">
@@ -9094,7 +9146,7 @@
             return `<button data-action="scheduleDrill" data-key="${d}-${j}" title="${esc(drill)}" ${proposed?"disabled":""}>${icon(drill)}</button>`;
           }).join("")}</div>`).join("")}
           ${proposed?`<div class="plan-question">Implement This Training Plan?<br><button data-action="teamTrainingPromptYes">Yes</button><button data-action="teamTrainingPromptNo">No</button></div>`:""}
-        </section><aside>${names.map((name,i)=>`<button data-action="teamTrainingSelectDrill" data-drill="${name}" aria-pressed="${state.teamTrainingSelectedDrill===name}" ${proposed?"disabled":""}>${icon(name)}<span>${name}<br>${i<14?[59,55,54,59,48,54,54,55,59,59,52,53,54,54][i]+"%":""}</span></button>`).join("")}</aside>
+        </section><aside>${names.map((name,i)=>`<button data-action="teamTrainingSelectDrill" data-drill="${name}" aria-pressed="${state.teamTrainingSelectedDrill===name}" ${proposed?"disabled":""}>${icon(name)}<span>${name}<br>${i<14?Engine.drillRating(state.game,name)+"%":""}</span></button>`).join("")}</aside>
         <footer><button data-action="teamTrainingIndividuals">Individuals</button>
         ${proposed?"":'<button data-action="teamTrainingCamp">Training Camp</button><button data-action="teamTrainingAssistant">Assistant Manager</button>'}
         <button data-action="benchscr">Exit</button></footer></div></div>`;
@@ -9296,7 +9348,7 @@
       const capacity = Engine.groundCapacity(ground);
       const fin = Engine.normalizeFinance(state.game);
       const last = state.game.lastMatch || {};
-      const attendance = Math.max(0, Number(last.attendance) || Number(fin.lastAttendance) || 0);
+      const attendance = fin.gates?.at(-1)?.attendance ?? fin.lastAttendance ?? 0;
       const divisionName = DIVISION_NAMES[Number(t.division) || 0] || "League";
       const stadiumRows = opponentMode ? [
         ["Stadium", t.stadium || "—"],
@@ -9441,8 +9493,8 @@
       const area = TICKET_AREAS.find((a) => a.key === selected) || TICKET_AREAS[0];
       const capacity = Math.max(1, Number(fin.stadiumCapacity) || 37700);
       const last = state.game.lastMatch || {};
-      const attendance = Math.max(0, Number(last.attendance) || Number(fin.lastAttendance) || 0);
-      const income = Math.max(0, Number(fin.ticketIncome) || Math.round(attendance * (Number(fin.ticketPrice) || 18)));
+      const attendance = fin.gates?.at(-1)?.attendance ?? fin.lastAttendance ?? 0;
+      const income = fin.gates?.at(-1)?.receipts ?? 0;
       const cells = [
         ["Selected Area", area.label],
         ["League Price", money(book[area.key].League)],
@@ -9478,8 +9530,8 @@
       const selected = state.ticketSelectedArea || "terraces";
       const capacity = Math.max(1, Number(fin.stadiumCapacity) || 37700);
       const last = state.game.lastMatch || {};
-      const attendance = Math.max(0, Number(last.attendance) || Number(fin.lastAttendance) || 0);
-      const income = Math.max(0, Number(fin.ticketIncome) || Math.round(attendance * (Number(fin.ticketPrice) || 18)));
+      const attendance = fin.gates?.at(-1)?.attendance ?? fin.lastAttendance ?? 0;
+      const income = fin.gates?.at(-1)?.receipts ?? 0;
       const graphTicks = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45];
       const graphSvg = (label, maxLabel, lastLabel, isIncome) => `
         <div class="ticket-graph" data-action="ticketSummary" title="Open ticket price summary" role="button" tabindex="0">
@@ -9487,6 +9539,13 @@
           <svg class="ticket-graph-svg" viewBox="0 0 520 150" preserveAspectRatio="none" aria-label="${esc(label)} graph">
             <line x1="42" y1="14" x2="42" y2="118" stroke="#fff7e4" stroke-width="2"/>
             <line x1="42" y1="118" x2="506" y2="118" stroke="#fff7e4" stroke-width="2"/>
+            ${(()=>{
+              const values=(fin.gates||[]).slice(-46).map(row=>isIncome?row.receipts:row.attendance);
+              const max=Math.max(1,...values);
+              const points=values.map((v,i)=>(42+i*464/45)+","+(118-v*102/max));
+              return '<polyline fill="none" stroke="#ffd76a" stroke-width="2" points="'+points.join(" ")+'"/>'+
+                points.map(x=>'<circle fill="white" r="2" cx="'+x.split(",")[0]+'" cy="'+x.split(",")[1]+'"/>').join("");
+            })()}
             ${graphTicks.map((t) => `<line x1="${42 + (t / 45) * 464}" y1="118" x2="${42 + (t / 45) * 464}" y2="124" stroke="#fff7e4" stroke-width="1"/>`).join("")}
           </svg>
           <div class="ticket-graph-meta"><span>Max: ${esc(maxLabel)}</span><span>Last Game: ${esc(lastLabel)}</span></div>
@@ -10057,7 +10116,15 @@
     renderOverlay();
   }
 
-  overlay.addEventListener("click", (ev) => {
+  overlay.addEventListener("change",ev=>{
+    if (ev.target.id!=="saveSlot" || slotBusy) return;
+    const draft=overlay.querySelector("#saveName").value;
+    state.saveSlot=Number(ev.target.value);
+    renderOverlay();
+    overlay.querySelector("#saveName").value=draft;
+  });
+  overlay.addEventListener("click", async (ev) => {
+    if (slotBusy) return;
     const el = ev.target.closest("[data-action]");
     if (!el) return;
     startMusic();
@@ -10746,6 +10813,7 @@
       return;
     }
     if (action === "selectSave") {
+      state.selectedSlot=Number(el.dataset.slot);
       state.saveSelected = true;
       renderOverlay();
       return;
@@ -10824,7 +10892,7 @@
       const p = DATA.players.find(row=>row.id === Number(el.dataset.id));
       if (!p) return;
       const row = editDraft.players[p.id] || p;
-      editingPlayer = {id:p.id, first:row.first, surname:row.surname, age:row.age, attrs:row.attrs.slice()};
+      editingPlayer = {id:p.id, first:row.first, surname:row.surname, age:row.age, nationality:row.nationality||"", character:row.character||"", attrs:row.attrs.slice()};
       renderOverlay();
       return;
     }
@@ -10842,7 +10910,7 @@
       }
       for (const input of overlay.querySelectorAll(".dos-player input[data-name]")) {
         const key = input.dataset.name;
-        editingPlayer[key] = cleanLabel(input.value,editingPlayer[key],13);
+        editingPlayer[key] = cleanLabel(input.value,["nationality","character"].includes(key)?"":editingPlayer[key],13);
       }
       editDraft.players[editingPlayer.id] = editingPlayer;
       editingPlayer = null;
@@ -10895,6 +10963,7 @@
       return;
     }
     if (action === "startGame") {
+      state.saveSlot=slotNumbers.find(n=>!slotCache.has(n) && (n===1 || !slotError)) || 1;
       try {
         const previous = managerNames().filter(n => n !== state.managerName);
         localStorage.setItem(NAME_HISTORY, JSON.stringify([state.managerName, ...previous].slice(0,10)));
@@ -12658,10 +12727,16 @@
     if (action === "doSave") {
       const exitsAfterSave = state.modal === "exit";
       try {
-        const raw = Engine.serializeGame({...state.game, managerName: state.managerName, customData:custom});
-        localStorage.setItem(SAVE_KEY, raw);
-        state.savedGame = Engine.deserializeGame(raw);
-      } catch (_) { /* storage may be blocked on file:// */ }
+        slotBusy=true;
+        const saveName=cleanLabel(overlay.querySelector("#saveName")?.value,state.managerName);
+        const raw=Engine.serializeGame({...state.game, saveName, managerName:state.managerName,customData:custom});
+        await writeSlot(state.saveSlot,raw);
+        state.game.saveName=saveName;
+        state.savedGame=Engine.deserializeGame(raw);
+      } catch {
+        showToast("Save failed. Check browser storage or choose another slot.");
+        return;
+      } finally {slotBusy=false;}
       state.modal = null;
       playSfx("FILING.WAV");
       if (exitsAfterSave) {
@@ -12673,15 +12748,9 @@
       showToast("Game saved locally");
       return;
     }
-    if (action === "deleteSave") {
-      try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* ignore */ }
-      state.savedGame = null;
-      state.modal = null;
-      renderOverlay();
-      showToast("Saved game deleted");
-      return;
-    }
     if (action === "deleteSavePrompt") {
+      state.deleteSlot=state.modal==="loadGameClassic" ? state.selectedSlot : state.saveSlot;
+      if (!slotCache.has(state.deleteSlot)) return;
       state.deleteOrigin = state.modal;
       state.modal = "deleteSaveClassic";
       playSfx("TURN.WAV");
@@ -12695,8 +12764,11 @@
       return;
     }
     if (action === "deleteSaveConfirm") {
-      try { localStorage.removeItem(SAVE_KEY); } catch (_) { /* ignore */ }
-      state.savedGame = null;
+      slotBusy=true;
+      try { await writeSlot(state.deleteSlot,null); }
+      catch {showToast("Could not delete the save");return;}
+      finally {slotBusy=false;}
+      if (state.saveSlot===state.deleteSlot) state.savedGame=null;
       state.saveSelected = false;
       state.modal = state.deleteOrigin === "loadGameClassic" ? "loadGameClassic" : null;
       playSfx("FILING.WAV");
@@ -12907,6 +12979,12 @@
       renderOverlay();
       return;
     }
+    if (action==="nextCoach") {
+      const g=state.game, ids=g.staff.coaches;
+      const p=Engine.getSquad(g.teamId,0,g).find(x=>x.id===state.trainingSelected) || Engine.getLineup(g,g.teamId)[0];
+      if (p && ids.length) (g.coachAssignments ||= {})[p.id]=ids[(ids.indexOf(Engine.trainingCoach(g,p).id)+1)%ids.length];
+      renderOverlay(); return;
+    }
     if (action === "cycleTraining") {
       const id = Number(el.dataset.player);
       state.trainingSelected = id;
@@ -13037,7 +13115,6 @@
       state.modal = "trainingCamp";
       state.campVenue = 0;
       state.campIntensity = "Medium";
-      state.trainingCamps = Array.isArray(state.trainingCamps) ? state.trainingCamps : [];
       playSfx("TURN.WAV");
       renderOverlay();
       return;
@@ -13062,31 +13139,11 @@
       return;
     }
     if (action === "campBook") {
-      const t = currentTeam();
-      const venues = [
-        { name: "Largs", country: "Scotland", cost: 25000 },
-        { name: "St George's Park", country: "England", cost: 30000 },
-        { name: "La Manga", country: "Spain", cost: 40000 },
-        { name: "Toulon", country: "France", cost: 35000 },
-        { name: "Davos", country: "Switzerland", cost: 45000 }
-      ];
-      const focuses = { Light: "General", Medium: "Tactics", Intense: "Fitness" };
-      const sel = Math.max(0, Math.min(venues.length - 1, Number(state.campVenue) || 0));
-      const venue = venues[sel];
-      const intensity = ["Light", "Medium", "Intense"].includes(state.campIntensity) ? state.campIntensity : "Medium";
-      const cost = Math.round(venue.cost * ({ Light: 1, Medium: 1.5, Intense: 2 }[intensity] || 1.5));
-      state.trainingCamps = Array.isArray(state.trainingCamps) ? state.trainingCamps : [];
-      state.trainingCamps.push({ venue: venue.name, country: venue.country, intensity, cost });
-      const squad = Engine.getSquad(t.id, 30, state.game);
-      if (!state.game.training) state.game.training = {};
-      if (!state.training) state.training = {};
-      squad.forEach((p) => {
-        state.game.training[p.id] = focuses[intensity];
-        state.training[p.id] = focuses[intensity];
-      });
+      const camp=Engine.bookCamp(state.game,state.campVenue,state.campIntensity);
+      if (camp.error) {showToast(camp.error);return;}
       playSfx("TILL.WAV");
       renderOverlay();
-      showToast(`Training camp booked: ${venue.name} (${venue.country}) — ${intensity}`);
+      showToast("Training camp booked at "+camp.venue+" for "+money(camp.cost));
       return;
     }
     if (action === "classicTeamTalk") {
@@ -14023,7 +14080,7 @@
         if (newPay<state.staffWanted) {showToast("Wage offer rejected");return;}
         const terms=(state.game.staffTerms ||= {})[state.staffChoice] ||= {};
         terms.wage=newPay;
-        if (state.staffField==="contract") terms.until=staffExpiry();
+        if (state.staffField==="contract") Object.assign(terms,staffExpiry());
         state.modal=null;
       }
       renderOverlay();
@@ -14052,7 +14109,7 @@
       state.modal = null;
       if (result.ok) {
         const terms=state.game.staffTerms ||= {};
-        if (info.mode==="hire") terms[info.id]={until:staffExpiry()};
+        if (info.mode==="hire") terms[info.id]=staffExpiry();
         else {
           delete terms[info.id];
           if (state.game.scouting) delete state.game.scouting[info.id];
@@ -14201,12 +14258,18 @@
     if (action === "title") { setScreen("title"); return; }
     if (action === "compare") { window.location.href = "compare.html"; return; }
     if (action === "continueSave") {
+      state.selectedSlot=state.saveSlot;
       state.saveSelected = false;
       state.modal = "loadGameClassic";
       renderOverlay();
       return;
     }
     if (action === "confirmLoadGame") {
+      if (!state.saveSelected || !slotCache.has(state.selectedSlot)) return;
+      try {
+        state.savedGame=Engine.deserializeGame(slotCache.get(state.selectedSlot).raw);
+        state.saveSlot=state.selectedSlot;
+      } catch {showToast("This career could not be loaded");return;}
       if (state.savedGame) {
         applyCustomData(state.savedGame.customData);
         state.game = Engine.deserializeGame(Engine.serializeGame(state.savedGame));
@@ -14398,6 +14461,7 @@
   });
 
   toolbar.addEventListener("click", (ev) => {
+    if(slotBusy) return;
     if (["managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return;
     const btn = ev.target.closest("button[data-tool]");
     if (!btn) return;
@@ -14513,6 +14577,7 @@
     exitCurrentScreen();
   });
 
+  loadSlots();
   Object.values(SCREENS).forEach((s) => { const img = new Image(); img.src = s.src; });
 
   hub?.addEventListener("graphicschange", () => syncMusicForScreen(state.screen, true));

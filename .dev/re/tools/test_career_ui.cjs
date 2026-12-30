@@ -26,11 +26,19 @@ const assert = require('node:assert/strict');
     };
     const meta=await p.evaluate(()=>{
       const E=window.USM2Engine;
-      // Seed 6 gives Altrincham promotion in season one. Exercise renewal at the same time.
+      // Use a controlled run of wins to test the promotion UI independently of match tuning.
       const g=E.createGame(0,6);
       g.managerName='Career Test';
       g.manager.years=1;
-      while(g.currentRound<g.fixtures.length || E.nextCup(g)) E.advanceRound(g);
+      while(g.currentRound<g.fixtures.length || E.nextCup(g)) {
+        const round=E.computeRound(g);
+        if (!round.cupKey) {
+          const m=round.selectedMatch;
+          m.homeGoals=Number(m.homeId===g.teamId);
+          m.awayGoals=Number(m.awayId===g.teamId);
+        }
+        E.applyRound(g,round);
+      }
       const move=g.seasonSummary.moves.find(m=>m.id===g.teamId);
       if(!move || move.to>=move.from) throw new Error("Expected promotion");
       localStorage.setItem('usm2-hd-save',E.serializeGame(g));

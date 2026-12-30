@@ -27,7 +27,7 @@ for (const [attempts,threshold] of [90,70,50,20].entries()) {
   assert.equal(E.revisedBid(bid,1000000,1100000,draws(9,0,threshold)),1057275);
 }
 assert.equal(E.revisedBid({attempts:4},1000000,1100000,draws()),0);
-let g=E.createGame(2);
+let g=E.createGame(2,1);
 delete g.transferOffers;
 g=reload(g);
 assert.deepEqual(g.transferOffers,[]);
