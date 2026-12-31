@@ -1244,7 +1244,7 @@
       const origPool = (typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN))
         ? window.USM2_COMMENTARY_PLAIN
         : (typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : []);
-      const originalLine = origPool.length && lineIdx === 0 ? origPool[Math.floor(rng() * origPool.length)] : null;
+      const originalLine = lineIdx === 0 ? origPool[Math.floor(rng() * origPool.length)] : null;
       // Original rating side-effects for chances: shooter +1, save/keeper +1
       // on the keeper-save line; offside/chance messages have no card impact.
       if (lineIdx === 1 && shooter) shooter.rating += 1;
@@ -1466,7 +1466,13 @@
     const origPool = (typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN))
       ? window.USM2_COMMENTARY_PLAIN
       : (typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : []);
-    const origLine = () => (origPool.length ? origPool[rint(origPool.length)] : null);
+    // Keep the draw range of the shipped 583-line pack even with no text.
+    // The DOS generator advances by a different amount for ranges below 256.
+    const origLine = () => {
+      const slots=583;
+      const slot=rint(slots);
+      return origPool[Math.floor(slot*origPool.length/slots)];
+    };
     const pickRow = (rows, weightFn, excludeId) => {
       let total = 0;
       for (const r of rows) {

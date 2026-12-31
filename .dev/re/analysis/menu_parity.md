@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [261](build-261.md) | Match simulation | Identical outcomes across commentary packs in Live and Instant |
 | [260](build-260.md) | Assistant Manager and chairman | Team advice, formation, training and sponsor warnings |
 | [259](build-259.md) | Player history | Season records, appearances, awards, transfers and career totals |
 | [258](build-258.md) | Roads and office | Click positions, player files, opponent reports, chairman and transfers |
