@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 258 · 1996/97 season · English interface**
+**Build 259 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[Build 259](.dev/re/analysis/build-259.md)** adds career totals to player cards. Records follow transfers and include the current season and up to three previous seasons. Older saves can only show statistics they retained.
 
 **[Build 258](.dev/re/analysis/build-258.md)** adds connected road placement, player files, opponent reports and new transfer screens. **Fast Sell** immediately sells a player at a discount. Use **Set** to wait for offers.
 
@@ -57,7 +59,9 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 258 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 259 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+
+![Player history in the transfer list](docs/screenshots/player-history.png)
 
 | Player offer | Opposition report |
 | :---: | :---: |
@@ -94,7 +98,7 @@ The launcher comes from build 258 and the match views from build 248. The HD off
 </details>
 
 <details>
-<summary>View the build 258 main menu</summary>
+<summary>View the build 259 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -171,7 +175,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 22 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 23 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

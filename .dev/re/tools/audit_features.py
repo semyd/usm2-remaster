@@ -9,7 +9,7 @@ TOOLS = Path(__file__).resolve().parent
 SUITES = (
     "rooms building_rules development scouts transfers sales market cup_rules extratime_rules "
     "friendly_rules board_rules talk_rules phone_rules live_rules "
-    "possession_rules throwins setpieces match_reports manager local tickets build258"
+    "possession_rules throwins setpieces match_reports manager local tickets build258 history"
 ).split()
 EXE_SHA256 = "aa290eb01430c57b01336a5d82c2f1a0bcebf92cd5323ff3fe84a8727c404112"
 # File offsets in the supplied English executable, separate from ELF addresses.

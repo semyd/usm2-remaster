@@ -138,7 +138,11 @@ body:has(.dos-sale,.dos-approach,.dos-view,.opponent-card,.placing) #toolbar .ho
 .opponent-card summary>div:first-of-type {grid-column:span 2}
 .opponent-card footer {justify-content:end;padding-right:20px}
 .opponent-card footer button {width:82px}
-.dos-view article .player-notes {margin-top:88px;border-block:1px solid gold;border-right:0;text-align:left;padding:8px 18px;line-height:18px}
+.dos-view article .player-notes {margin-top:8px;border-block:1px solid gold;border-right:0;text-align:left;padding:8px 18px;line-height:18px}
 body:has(.dos-view) .dos-roster {pointer-events:none;background:transparent}
 body:has(.dos-view) .dos-roster > :not(.mfc-tabs) {visibility:hidden}
 @media (pointer:coarse) {.placing .place-cancel[hidden] {display:block}}
+
+.dos-view article .history-row:last-of-type {background:#624400a8}
+.dos-view article .history-row span {min-width:0;max-width:100%}
+.dos-view article .history-row .dos-bitmap {background-size:100% 100%}

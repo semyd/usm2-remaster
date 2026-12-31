@@ -1416,7 +1416,7 @@
         throw new Error("Invalid substitution");
       retired.push(...leaving);
       return roles.map(role=>{
-        const row=current.get(role.player.id) || makeRows([role])[0];
+        const row=current.get(role.player.id) || {...makeRows([role])[0],substitute:true};
         row.role=role.role;
         return row;
       });
@@ -2031,6 +2031,7 @@
       const score=decideCupTie(pair,m,mode,rng);
       observePlayers(game,m,fixture,score);
       if(own || game.local) Object.assign(m,score);
+      recordMatch(game,m);
       peerCup(game,m,cup,fixture,own);
       if(mode==="group") applyResult(cup.table,home,away,score.homeGoals,score.awayGoals);
       else if(score.winner!=null) cup.through.push(score.winner);
@@ -2146,6 +2147,7 @@
         const full=[];
         fixture.results = fixture.pairs.map(({home,away})=>{
           const match=simulateMatch(home,away,rng,game);
+          recordMatch(game,match);
           if(game.local) full.push(match);
           observePlayers(game,match,fixture);
           const {homeGoals,awayGoals}=match;
@@ -2328,7 +2330,9 @@
       const legs = [];
       let margin = 0;
       for (const [home,away] of (final ? [[a,b]] : [[b,a],[a,b]])) {
-        const {homeGoals,awayGoals} = simulateMatch(home,away,rng,game);
+        const match=simulateMatch(home,away,rng,game);
+        recordMatch(game,match);
+        const {homeGoals,awayGoals}=match;
         legs.push({home,away,homeGoals,awayGoals});
         margin += (home===a?1:-1)*(homeGoals-awayGoals);
       }
@@ -3768,6 +3772,7 @@
     const carriedState = {};
     for (const [id, st] of Object.entries(oldGame.playerState || {})) {
       carriedState[id] = JSON.parse(JSON.stringify(st));
+      archivePlayer(carriedState[id],oldGame.season);
     }
     game.playerState = carriedState;
     if (oldGame.teamState) game.teamState = JSON.parse(JSON.stringify(oldGame.teamState));
@@ -4732,6 +4737,7 @@
     const results = computed.results;
     const selectedMatch = computed.selectedMatch;
     for (const res of results) {
+      recordMatch(game,res);
       observePlayers(game,res,fixture);
       applyResult(game.table, res.homeId, res.awayId, res.homeGoals, res.awayGoals);
     }
@@ -4943,6 +4949,49 @@
     }
   }
 
+  // Match records are separate from training, discipline and contract counters.
+  // Compact rows keep browser saves small across all five divisions.
+  function seasonRecord(st) {
+    if (st.record) return st.record;
+    const apps=st.apps||0;
+    return [apps,st.subs||0,st.goals||0,st.assists||0,st.mom||0,
+      (st.form||0)*apps,st.yellow||0,st.red||0];
+  }
+
+  function addRecord(a,b) {
+    return a.map((n,i)=>n+(b?.[i]||0));
+  }
+
+  function recordMatch(game,match) {
+    if (!match.ratings) return;
+    const rows=[...match.ratings.home,...match.ratings.away];
+    if (!rows.length) return;
+    const best=rows.reduce((a,b)=>a.rating>=b.rating?a:b);
+    for (const row of rows) {
+      const st=ensurePlayerState(game,row.id);
+      st.record=addRecord(seasonRecord(st),[1,Number(!!row.substitute),row.goals,row.assists,
+        Number(row===best),row.rating,row.yellow,row.red]);
+    }
+  }
+
+  function archivePlayer(st,season) {
+    const current=seasonRecord(st);
+    if (!current[0] || st.leftClub) return;
+    st.previousTotals=addRecord(current,st.previousTotals);
+    st.recent=[[season,...current],...(st.recent||[]).slice(0,2)];
+    st.record=current.map(()=>0);
+  }
+
+  function playerHistory(game,id) {
+    const st=game.playerState[id]||{};
+    const current=seasonRecord(st);
+    function summary([apps,subs,goals,assists,mom,ratings,yellow,red]) {
+      return {apps,subs,goals,assists,mom,performance:apps?Math.round(ratings/apps):null,yellow,red};
+    }
+    return {current:summary(current),career:summary(addRecord(current,st.previousTotals)),
+      recent:(st.recent||[]).map(([season,...row])=>({season,...summary(row)}))};
+  }
+
   function applyPlayerResults(game,results,cupMatch=false,division=divisionOf(game,game.teamId)) {
     // Persist player condition/form/career stats from this round and let
     // unused squad players recover slightly between fixtures.
@@ -5066,7 +5115,7 @@
     createLiveMatch, simulateLiveMatch,
     tableRows,
     getSquad,
-    getLineup,
+    getLineup, playerHistory,
     getStaff,
     staffById,
     staffWage, trainingCoach, drillRating, CAMP_VENUES, bookCamp,

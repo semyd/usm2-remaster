@@ -2552,10 +2552,11 @@
       valuation += value;
       wages += wage;
       const fitness = Math.round(ps.condition ?? 100), form = Math.round(ps.form ?? 50);
+      const totals=Engine.playerHistory(state.game,p.id).current;
       const data = {
         Wages: [number(value),number(wage),ps.contractWeeks ?? "—",status],
         Stats: [ageOf(p),avg(p.attrs),fitness,form],
-        Apprs: [ps.apps || 0,ps.subs || 0,ps.goals || 0,ps.assists || 0],
+        Apprs: [totals.apps,totals.subs,totals.goals,totals.assists],
         Morale: [Math.round(ps.morale ?? 70),form,fitness,status]
       };
       return `<button class="file-line" data-action="cabSelectPlayer" data-player="${p.id}">${cells([p.surname+", "+p.first,...data[view]])}</button>`;
@@ -8470,8 +8471,9 @@
         ["Stamina", attrs[7]], ["Fitness", Math.round(state.game.playerState[p.id]?.condition??attrs[5])], ["Age", ageOf(p)], ...(p.character?[["Character",p.character]]:[])
       ];
       const pstat = (state.game.playerState && state.game.playerState[p.id]) || {};
-      const apps = Number(pstat.apps) || 0;
-      const goals = Number(pstat.goals) || 0;
+      const history=Engine.playerHistory(state.game,p.id);
+      const seasons=[["This Season",history.current],...history.recent.map(r=>
+        [(1995+r.season)+"/"+String(1996+r.season).slice(-2),r]),["Career",history.career]];
       const fromBid=state.playerDetailReturnModal==="faxViewer";
       const selling=state.playerDetailReturnModal==="transferSellClassic";
       if (cabinet || selling || fromBid || (!ownPlayer && ["transfers","scouts","tv"].includes(state.screen))) {
@@ -8490,7 +8492,7 @@
           <main><section><div class="stat-title">Personal Stats</div>${lines(statsRows)}
             <div class="stat-title">Contract Info</div>${lines(info)}</section>
             <article><div>${stats(["Total","Apps (Subs)","Gls","Assts","MOM","Perf","Yellow","Red"])}</div>
-            <div>${stats(["This Season",apps||"--",goals||"--",pstat.assists??"--",pstat.mom??"--",apps?pstat.form??"--":"--",pstat.yellow??"--",pstat.red??"--"])}</div>
+            ${seasons.map(([label,r])=>`<div class="history-row">${stats([label,r.apps+" ("+r.subs+")",r.goals,r.assists,r.mom,r.performance??"--",r.yellow,r.red])}</div>`).join("")}
             ${cabinet||selling?`<section class="player-notes">Morale: ${(pstat.morale??70)>=65?"Pleased":"Unsettled"}<br>
               Status: ${pstat.injuredWeeks?"Injured":pstat.loan?"On loan":pstat.listed?"Transfer listed":"Available for selection"}<br>
               Description: ${esc(playerPositionLabel(p))} · ${esc(p.character||"Ability "+avg(p.attrs))}</section>`:""}</article></main>
@@ -8515,20 +8517,11 @@
               </div>
               <div class="pdc-right">
                 <div class="pdc-career-head">
-                  ${["Total", "Apps", "(Subs)", "Gls", "Asst", "MOM", "Pen", "Yellow", "Red"].map((h) => `<span>${mfont(h, "#ffd76a", "newfont8", { scale: 1.0, tracking: 0.15 })}</span>`).join("")}
+                  ${["Total", "Apps", "(Subs)", "Gls", "Asst", "MOM", "Perf", "Yellow", "Red"].map((h) => `<span>${mfont(h, "#ffd76a", "newfont8", { scale: 1.0, tracking: 0.15 })}</span>`).join("")}
                 </div>
-                <div class="pdc-career-row">
-                  <span>${mfont("This Season", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont(String(apps), "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont(String(goals), "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                  <span>${mfont("—", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.2 })}</span>
-                </div>
-                <div class="pdc-note">${mfont("Season statistics are tracked from the current career.", "#d7c99b", "newfont8", { scale: 1.0, tracking: 0.2 })}</div>
+                ${seasons.map(([label,r])=>`<div class="pdc-career-row">
+                  ${[label,r.apps,"("+r.subs+")",r.goals,r.assists,r.mom,r.performance??"--",r.yellow,r.red].map(v=>`<span>${mfont(String(v),"#fff7e4","newfont8",{scale:1.05,tracking:0.2})}</span>`).join("")}
+                </div>`).join("")}
               </div>
             </div>
             <div class="pdc-footer${ownPlayer ? " many" : ""}">
