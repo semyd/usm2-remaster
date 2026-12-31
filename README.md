@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 259 · 1996/97 season · English interface**
+**Build 260 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[Build 260](.dev/re/analysis/build-260.md)** restores the Assistant Manager menu in Team Selection. Ask about a player, formation or training plan. After six league rounds without a shirt sponsor, click the shirt to hear one of three chairman warnings.
 
 **[Build 259](.dev/re/analysis/build-259.md)** adds career totals to player cards. Records follow transfers and include the current season and up to three previous seasons. Older saves can only show statistics they retained.
 
@@ -59,7 +61,11 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 259 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 260 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+
+| Assistant Manager | Formation suggestion |
+| :---: | :---: |
+| ![Assistant menu](docs/screenshots/assistant.png) | ![Formation advice](docs/screenshots/assistant-formation.png) |
 
 ![Player history in the transfer list](docs/screenshots/player-history.png)
 
@@ -98,7 +104,7 @@ The launcher comes from build 259 and the match views from build 248. The HD off
 </details>
 
 <details>
-<summary>View the build 259 main menu</summary>
+<summary>View the build 260 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -175,7 +181,7 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 23 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 24 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

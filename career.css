@@ -146,3 +146,20 @@ body:has(.dos-view) .dos-roster > :not(.mfc-tabs) {visibility:hidden}
 .dos-view article .history-row:last-of-type {background:#624400a8}
 .dos-view article .history-row span {min-width:0;max-width:100%}
 .dos-view article .history-row .dos-bitmap {background-size:100% 100%}
+
+.room-chair .chair-quote.sponsor-warning {top:329px;height:143px}
+.squad-assistant {left:199px;top:159px;width:242px;height:158px}
+.squad-assistant .dos-heading {height:27px;line-height:26px}
+.squad-assistant button {width:223px;margin:7px auto 0}
+.advice-dismiss {position:absolute;inset:0;cursor:pointer}
+.advice-message {left:119px;top:199px;width:403px;height:83px;display:grid;place-items:center}
+.advice-formation {left:149px;top:189px;width:343px;line-height:41px}
+.advice-formation .dos-heading {height:27px;line-height:26px}
+.advice-formation footer {display:flex;justify-content:space-between;background:#006ab8;border:1px solid gold;padding:5px 19px;height:35px}
+.advice-formation button {width:83px}
+/* DOS clears the covered part of the menu before drawing each reply. */
+.squad-assistant:has(+ .advice-formation) {clip-path:polygon(0 0,100% 0,100% 30px,0 30px,0 138px,100% 138px,100% 100%,0 100%)}
+.squad-assistant:has(+ .advice-dismiss) {clip-path:polygon(0 0,100% 0,100% 40px,0 40px,0 128px,100% 128px,100% 100%,0 100%)}
+.advice-formation > div:nth-child(2) {line-height:30px;height:41px}
+.advice-formation footer {line-height:20px}
+.squad-assistant .dos-heading {margin-bottom:8px}

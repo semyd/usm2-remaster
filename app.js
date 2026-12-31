@@ -3017,14 +3017,21 @@
         <button data-action="autoLineup">Auto Pick</button><button data-action="benchscr">Exit</button></div></div>`;
   }
 
+  function shirtComment() {
+    if (state.shirtStep!=="current") return null;
+    const sid=Engine.sponsorComment(state.game);
+    return sid && SPEECH_DATA.chairman.find(line=>line.sid===sid);
+  }
+
   function chairOverlay() {
     const lines = SPEECH_DATA.chairman || [];
     const g=state.game, offer=g.shirtOffer, deal=g.shirtDeal;
-    const message=state.shirtStep==="current" ? (deal ? "Our shirt sponsor is "+deal.name+". "+money(deal.weekly)+" per week for "+deal.weeks+" weeks." : "We haven't got a Club Sponsor") :
+    const comment=shirtComment();
+    const message=comment ? comment.text : state.shirtStep==="current" ? (deal ? "Our shirt sponsor is "+deal.name+". "+money(deal.weekly)+" per week for "+deal.weeks+" weeks." : "We haven't got a Club Sponsor") :
       state.shirtStep==="offers" ? (offer ? offer.name+" offers "+money(offer.weekly)+" per week for "+offer.weeks+" weeks." : "We haven't had any offers for sponsorship recently") :
       lines.length ? fillSpeechText(lines[(state.speechIndex || 0)%lines.length].text) : "";
     return `<div class="office-room room-chair">
-        <div class="chair-quote dos-panel">${message.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</div>
+        <div class="chair-quote dos-panel${comment?" sponsor-warning":""}">${message.split(/\s+/).map(w=>`<span>${esc(w)}</span>`).join(" ")}</div>
         ${state.shirtStep ? `<div class="shirt-response dos-start">
           ${state.shirtStep==="offers" && offer ? '<button data-action="shirtAccept">Accept</button><button data-action="shirtDecline">Decline</button>' : '<button data-action="shirtNext">OK</button>'}
         </div>` : ""}
@@ -6651,6 +6658,25 @@
 
   function modalHtml() {
     if (["passTurn","managerReview","resignConfirm","retireConfirm"].includes(state.modal)) return managerDialog();
+    if (["squadAssistant","assistantMessage","assistantFormation"].includes(state.modal)) {
+      const suggestion=state.assistantFormation;
+      const response=state.modal==="assistantMessage" ?
+        `<div class="advice-dismiss" data-action="closeModal"><div class="dos-panel advice-message">${esc(state.assistantMessage).replace("\n","<br>")}</div></div>` :
+        state.modal==="assistantFormation" ?
+        `<div class="dos-panel advice-formation" role="dialog" aria-label="Formation suggestion">
+          <div class="dos-heading">Assistant Manager</div>
+          <div>Try ${esc(suggestion.label.replaceAll(" ","-"))} against ${esc(suggestion.opponent)}</div>
+          <footer><button class="dos-blue" data-action="acceptFormation">Accept</button>
+          <button class="dos-blue" data-action="closeModal">Cancel</button></footer>
+        </div>` : "";
+      return `<div class="dos-start"><div class="dos-panel squad-assistant" role="dialog" aria-label="Assistant Manager" ${response?"inert":""}>
+        <div class="dos-heading">Assistant Manager</div>
+        <button data-action="suggestTeam">Suggest Team Change</button>
+        <button data-action="suggestFormation">Suggest Team Formation</button>
+        <button data-action="teamTrainingAssistant">Suggest Training</button>
+        <button data-action="closeModal">Exit</button>
+      </div>${response}</div>`;
+    }
     if (state.modal==="shop") return shopWindow();
     if (state.modal==="cupBoard") return cupBoard();
     if (state.modal==="seasonReview") return seasonReview();
@@ -9144,9 +9170,9 @@
           }).join("")}</div>`).join("")}
           ${proposed?`<div class="plan-question">Implement This Training Plan?<br><button data-action="teamTrainingPromptYes">Yes</button><button data-action="teamTrainingPromptNo">No</button></div>`:""}
         </section><aside>${names.map((name,i)=>`<button data-action="teamTrainingSelectDrill" data-drill="${name}" aria-pressed="${state.teamTrainingSelectedDrill===name}" ${proposed?"disabled":""}>${icon(name)}<span>${name}<br>${i<14?Engine.drillRating(state.game,name)+"%":""}</span></button>`).join("")}</aside>
-        <footer><button data-action="teamTrainingIndividuals">Individuals</button>
+        ${state.screen==="squad" && proposed?"":`<footer><button data-action="teamTrainingIndividuals">Individuals</button>
         ${proposed?"":'<button data-action="teamTrainingCamp">Training Camp</button><button data-action="teamTrainingAssistant">Assistant Manager</button>'}
-        <button data-action="benchscr">Exit</button></footer></div></div>`;
+        <button data-action="benchscr">Exit</button></footer>`}</div></div>`;
     }
     if (state.modal === "fixtureClub") {
       const div = Math.max(0, Math.min(4, Number(state.fixtureClubDiv) || 0));
@@ -9554,7 +9580,7 @@
       case "bankscr": html = bankOverlay(); break;
       case "accounts": html = accountsOverlay(); break;
       case "benchscr": html = benchOverlay(); break;
-      case "squad": html = teamTable(false); break;
+      case "squad": html = ["squadAssistant","assistantMessage","assistantFormation","teamTraining"].includes(state.modal) ? "" : teamTable(false); break;
       case "chairscr": html = chairOverlay(); break;
       case "staff": html = state.staffFromBench ? trainingStaffHtml() : staffOverlay(); break;
       case "players": html = playersOverlay(); break;
@@ -9774,7 +9800,7 @@
       overlay.querySelector('[data-action="managerCancel"],[data-action="managerBack"]')?.click();
       return;
     }
-    if (state.shirtStep) {state.shirtStep=null;renderOverlay();return;}
+    if (state.shirtStep) {stopSpeech();state.shirtStep=null;renderOverlay();return;}
     if (state.carryId!=null) {stopCarry();renderOverlay();return;}
     if (state.modal==="teamTraining" && state.teamTrainingPrompt) {
       overlay.querySelector('[data-action=teamTrainingPromptNo]').click();return;
@@ -9815,6 +9841,7 @@
     if (name === "staff" && state.screen !== name) state.staffFromBench = state.screen === "benchscr";
     if (!SCREENS[name]) return;
     stopCarry();
+    if (state.shirtStep) stopSpeech();
     state.shirtStep=null;
     state.boardHistory=[];state.boardCopy=null;state.boardZone=3;state.boardMode="Attack Posn";state.boardStep=0;
     state.teamChart=null;
@@ -12773,12 +12800,15 @@
       stopSpeech();
       state.shirtStep=action==="shirtSponsor" ? "current" :
         state.shirtStep==="current" && !state.game.shirtDeal ? "offers" : null;
+      const comment=shirtComment();
+      if (comment) playSpeechFile(comment.file);
       renderOverlay();
       return;
     }
     if (action==="shirtAccept" || action==="shirtDecline") {
       const offer=state.game.shirtOffer;
       if (offer && action==="shirtAccept") {
+        state.game.unsponsoredRounds=0;
         state.game.shirtDeal={name:offer.name,weekly:offer.weekly,weeks:offer.weeks};
       }
       delete state.game.shirtOffer;
@@ -13020,9 +13050,30 @@
       renderOverlay();
       return;
     }
+    if (action==="suggestTeam" || action==="suggestFormation") {
+      state.modal="assistantMessage";
+      if (action==="suggestTeam") {
+        const player=Engine.suggestTeamChange(state.game);
+        state.assistantMessage=player ? player.surname+" ought to be in your team, Boss" : "It seems OK to me, Boss";
+      } else {
+        state.assistantFormation=Engine.suggestFormation(state.game);
+        if (state.assistantFormation) state.modal="assistantFormation";
+        else state.assistantMessage="There's no game today, Boss";
+      }
+      renderOverlay();
+      return;
+    }
+    if (action==="acceptFormation" && state.modal==="assistantFormation") {
+      Engine.setFormation(state.game,state.assistantFormation.label);
+      closeCurrentModal();
+      return;
+    }
     if (action==="teamTrainingAssistant") {
       if (!Engine.getStaff(state.game).coaches?.length) {
-        state.modal="noCoach";
+        if (state.modal==="squadAssistant") {
+          state.assistantMessage="You can't do any training\nif you don't have a coach!";
+          state.modal="assistantMessage";
+        } else state.modal="noCoach";
       } else {
         state.modal="teamTraining";
         state.teamSuggestion=defaultWeek(true);
@@ -13035,6 +13086,7 @@
       if (action==="teamTrainingPromptYes") state.game.teamTrainingPlan=state.teamSuggestion;
       state.teamTrainingPrompt=false;
       state.teamSuggestion=null;
+      if (state.screen==="squad") state.modal=null;
       renderOverlay();
       return;
     }
@@ -13946,7 +13998,8 @@
       return;
     }
     if (action==="assistantAdvice" && state.screen==="squad") {
-      state.modal="autoLineupClassic";
+      state.modalReturn=null;
+      state.modal="squadAssistant";
       renderOverlay();
       return;
     }

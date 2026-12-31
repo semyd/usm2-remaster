@@ -857,6 +857,38 @@
     return true;
   }
 
+  // Compare available reserves with the starters in their actual roles.
+  function suggestTeamChange(game) {
+    const xi=getLineup(game,game.teamId);
+    const roles=formationPositions(game.tactics.formation);
+    const starters=new Set(xi.map(p=>p.id));
+    const rate=(p,i)=>roleRatingFor(p,roles[i].role,game.playerState[p.id]);
+    const scores=xi.map(rate);
+    let best=null, gain=0;
+    for (const p of getSquad(game.teamId,0,game)) {
+      const st=game.playerState[p.id];
+      if (starters.has(p.id) || st?.injuredWeeks || st?.suspendedWeeks) continue;
+      for (let i=0;i<xi.length;i++) {
+        const delta=rate(p,i)-scores[i];
+        if (delta>gain) {gain=delta;best=p;}
+      }
+    }
+    return best;
+  }
+
+  function suggestFormation(game) {
+    const day=nextMatchDay(game),id=game.teamId;
+    const pair=day?.pairs?.find(p=>p.home===id || p.away===id);
+    const home=pair?.home ?? day?.homeId,away=pair?.away ?? day?.awayId;
+    if (home==null || away==null || (home!==id && away!==id)) return null;
+    const opponent=teamById(home===id?away:home);
+    if (!opponent) return null;
+    const strength=club=>getLineup(game,club).reduce((n,p)=>n+avgAttrs(p.attrs),0)/11;
+    const gap=strength(id)-strength(opponent.id);
+    const label=gap>4?"4 3 3":gap< -4?"5 3 2":"4 4 2";
+    return {opponent:opponent.name,label};
+  }
+
   function autoLineup(game) {
     ensureGame(game);
     game.tactics.lineup = naturalLineup(game, game.teamId, game.tactics.formation).map((entry) => entry.player.id);
@@ -3601,7 +3633,7 @@
     const former = clubs[old] = {};
     // The global player registry, league tables, fixtures and cups stay in place.
     for (const key of ["finances","ground","staff","staffTerms","training","coachAssignments","trainingCamp","lastTraining","tactics","ticketPrices",
-      "scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","transferHistory","trophies"]) {
+      "scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","shirtOffer","unsponsoredRounds","teamTrainingPlan","transferHistory","trophies"]) {
       if (game[key] != null) former[key] = game[key];
       if (target[key] != null) game[key] = target[key];
       else delete game[key];
@@ -3726,7 +3758,7 @@
     const copy = value=>JSON.parse(JSON.stringify(value));
     game.manager = copy(oldGame.manager);
     game.trophies=copy(oldGame.trophies||[]);
-    for (const key of ["coachAssignments","shirtOffer","rigging","managerName","customData","ticketPrices","scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","teamTrainingPlan","managerSalary"]) {
+    for (const key of ["coachAssignments","shirtOffer","rigging","managerName","customData","ticketPrices","scouting","sponsors","boardWeeks","advertAssistant","shirtDeal","unsponsoredRounds","teamTrainingPlan","managerSalary"]) {
       if (oldGame[key]!=null) game[key]=copy(oldGame[key]);
     }
     if (oldGame.ground) game.ground = JSON.parse(JSON.stringify(oldGame.ground));
@@ -4427,7 +4459,15 @@
   }
 
 
+  // Browser rule. Wait one offer cycle before escalating by chairman opinion.
+  function sponsorComment(game) {
+    if (game.shirtDeal || (game.unsponsoredRounds ?? game.currentRound) < 6) return null;
+    const opinion=game.confidence?.chairmanOpinion ?? 75;
+    return opinion<45 ? "D72" : opinion<65 ? "D71" : "D70";
+  }
+
   function weeklySponsors(game,ledger) {
+    game.unsponsoredRounds=game.shirtDeal ? 0 : (game.unsponsoredRounds ?? game.currentRound)+1;
     if (game.advertAssistant) {
       const offers=DATA.adverts.slice().sort((a,b)=>b.values[0]-a.values[0]);
       for (const a of offers) if (signBoards(game,a.id)) break;
@@ -5155,7 +5195,7 @@
     setOverdraftLimit,
     setFormation,
     setMentality,
-    autoLineup,
+    autoLineup, suggestTeamChange, suggestFormation,
     setLineup,
     formationPositions, boardPlan,
     formationEffect,
@@ -5173,7 +5213,7 @@
     boardConfidenceMetrics,
     getBoardConfidence,
     tribunalFee, fastSell, setTransferListed, replyToOffer, openingBid, revisedBid,
-    pendingCupDates, boardDeals, signBoards, signPlayer, borrowPlayer, renewContract, wageBillFor,
+    pendingCupDates, sponsorComment, boardDeals, signBoards, signPlayer, borrowPlayer, renewContract, wageBillFor,
     roundSignificant,
     PLAYER_EVAL,
     phoneOffer, phoneQuote, askingFee, getNextFixture, nextMatchDay, friendlyDate, arrangeFriendly,
