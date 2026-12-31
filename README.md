@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 261 · 1996/97 season · English interface**
+**Build 262 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[Build 262](.dev/re/analysis/build-262.md)** separates Live and Instant into source modules and adds strict TypeScript checks for shared match rules. A replay comparison covers 736 matches and eight save-and-reload steps.
 
 **[Build 261](.dev/re/analysis/build-261.md)** keeps Live and Instant results reproducible when commentary is missing or shortened. The comparison covers 74 matches.
 
@@ -63,7 +65,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 261 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 262 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | Assistant Manager | Formation suggestion |
 | :---: | :---: |
@@ -106,7 +108,7 @@ The launcher comes from build 261 and the match views from build 248. The HD off
 </details>
 
 <details>
-<summary>View the build 261 main menu</summary>
+<summary>View the build 262 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -175,15 +177,30 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 | [index.html](index.html) and [menu.js](menu.js) | Start screen, media library and changelog |
 | [app.js](app.js) | Screens, mouse controls, match display and browser storage |
 | [hd-match.js](hd-match.js) | HD pitch, players, ball and position map |
-| [engine.js](engine.js) | Manager careers, match simulation, competitions, players, finances and stadium construction |
+| [src/engine.js](src/engine.js) | Engine entry point, careers, competitions, players, finances and stadium construction |
+| [src/engine/match/](src/engine/match/) | Live, Instant, tactics, formations, passing, ratings and shootouts |
+| [src/core/](src/core/) and [src/models/](src/models/) | Random numbers, arithmetic and player types |
+| [engine.js](engine.js) | Generated browser bundle shared by Original and HD |
 | [fonts.js](fonts.js) | Bitmap font rendering |
 | [app.css](app.css), [career.css](career.css) and [menu.css](menu.css) | Game and main menu styles |
 | [.dev/re/tools/](.dev/re/tools/) | Simulation tests, browser checks and analysis tools |
 | [Development notes](.dev/re/analysis/menu_parity.md) | Comparisons with the DOS game and known differences by build. |
 
+### Editing the engine
+
+To play, use the included browser bundle. To change the engine, edit [src/](src/) and use Node.js 24 with npm.
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+Commit the regenerated engine.js with your source changes. Without the private assets, use `npm run check` to verify the TypeScript modules and bundle. The [migration notes](.dev/re/analysis/build-262.md) describe the checks and remaining JavaScript modules.
+
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 25 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 26 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 
