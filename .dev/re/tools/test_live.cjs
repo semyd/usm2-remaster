@@ -41,7 +41,7 @@ const assert = require('node:assert/strict');
     const row=i=>click('[data-action=teamSelRow][data-row="'+i+'"]');
     await row(9);await action('teamSelSwap');await row(11);await shot('confirm');
     await action('teamSelConfirm');await shot('sub');await action('teamSelExit');await action('ttExit');
-    for(let i=0;i<3;i++)await action('speedUp');
+    for(let i=0;i<3;i++)await p.locator('[data-action=speedUp]').click();
     await p.waitForSelector('[data-action=finalExit]',{timeout:100000});await shot('final');
     await action('finalExit');await action('journalistChoice');
     const g=await save(),m=g.lastMatch;

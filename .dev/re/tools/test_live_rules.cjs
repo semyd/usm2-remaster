@@ -17,8 +17,11 @@ for(const ownHome of [true,false]){
   const a=start(seed);
   assert.equal(a.advance(0).events.length,0);
   for(let minute=1;minute<90;minute+=7)a.advance(minute);
-  assert.deepEqual(a.advance(90),normal);
-  assert.deepEqual(a.advance(90),normal);
+  const fullTime=a.advance(90);
+  assert.deepEqual(fullTime,normal);
+  assert.strictEqual(a.advance(90),fullTime);
+  assert.ok(Array.isArray(fullTime.passes));
+  assert.equal(Object.hasOwn(JSON.parse(JSON.stringify(fullTime)),"passes"),false);
   const b=start(seed);
   const first=structuredClone(b.advance(45));
   assert.equal(first.possessionFrames.length,45);

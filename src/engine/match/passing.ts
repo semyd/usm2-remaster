@@ -1,25 +1,24 @@
 import { clamp } from "../../core/math";
-import { playerAttr, type Player, type PlayerState } from "../../models/player";
+import { playerAttr } from "../../models/player";
 import { formationPositions } from "./formations";
-import type { MatchRow } from "./types";
+import type { LiveRow, Pass, Selection } from "./types";
 
 interface Position { u: number; v: number }
 interface OnPitch extends Position {
-  row: MatchRow;
+  row: LiveRow;
   passing: number;
   throwing: number;
   control: number;
   tackle: number;
   keeping: number;
 }
-interface Selection { player: Player; state: PlayerState | null }
 type Direction = 1 | -1;
 
 // Derive pitch positions from the formation. Fixed simulation steps
 // keep movement independent of frame rate and clock speed.
 export function passingShape(
-  roles: Selection[], rows: MatchRow[], formation: string,
-  orders: Record<number, string> | null, home: boolean
+  roles: Selection[], rows: LiveRow[], formation: string,
+  orders: Record<number, string> | null | undefined, home: boolean
 ): OnPitch[] {
   const slots=formationPositions(formation);
   return roles.map(({player,state},i)=>{
@@ -36,7 +35,7 @@ export function passingShape(
 export function playPass(
   side: OnPitch[], opposition: OnPitch[], carrier: number | null, direct: boolean,
   pressure: number, random: () => number, dir: Direction
-) {
+): Pass | null {
   const from=side.find(p=>p.row.id===carrier) || side.find(p=>p.row.role==="MID") || side[0];
   if (!from || !opposition.length || side.length<2) return null;
   // Prefer an open receiver. Long passes give extra weight to territory gained.

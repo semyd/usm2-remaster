@@ -6,15 +6,15 @@ The [engine entry point](../../../src/engine.js) owns the shared player registry
 
 | Source | Responsibility |
 | --- | --- |
-| [Instant](../../../src/engine/match/instant.js) | Scores, incidents, ratings and match reports |
-| [Live](../../../src/engine/match/live.js) | Match clock, events, substitutions and extra time |
+| [Instant](../../../src/engine/match/instant.ts) | Scores, incidents, ratings and match reports |
+| [Live](../../../src/engine/match/live.ts) | Match clock, events, substitutions and extra time |
 | [Passing](../../../src/engine/match/passing.ts) | Positions, interceptions and throw-ins |
 | [Board](../../../src/engine/match/board.ts) and [formations](../../../src/engine/match/formations.ts) | Tactical instructions, positions and weights |
 | [Player](../../../src/models/player.ts) and [ratings](../../../src/engine/match/ratings.ts) | Player attributes, role scores and result adjustments |
 | [Tables](../../../src/engine/match/tables.ts) and [shootouts](../../../src/engine/match/shootout.ts) | Score distributions, officials and penalty kicks |
 | [Core](../../../src/core/) | Integer arithmetic and random number generators |
 
-Strict TypeScript checking covers the TypeScript modules. The Live and Instant control loops and the engine entry point remain JavaScript. The team, career, financial, transfer and ground systems still share that entry point. The interface remains in app.js.
+Strict TypeScript checking covers the TypeScript modules. [Build 263](build-263.md) subsequently moved both simulation loops to TypeScript. The entry point remains JavaScript. The team, career, financial, transfer and ground systems still share that entry point. The interface remains in app.js.
 
 ## How to verify a change
 

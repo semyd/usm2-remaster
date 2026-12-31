@@ -1,3 +1,5 @@
+import type { Context, MatchEvent, MatchGame, Random, Selection, LiveRow, Power, Taker, CupFixture, Referee, ExtraTime, LiveResult, LiveStats } from "./types";
+import { commentary, matchTeam } from "./shared";
 import { clamp } from "../../core/math";
 import { scaleMatchRatings } from "./ratings";
 import { matchWeights } from "./board";
@@ -7,7 +9,7 @@ import { passingShape, playPass, throwInPlan } from "./passing";
 import { shootout } from "./shootout";
 import { mulberry32 } from "../../core/random";
 
-export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }) {
+export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }: Context) {
   // Live-played human match (FUN_000896e4 + FUN_000905e0).
   // The DOS live loop does not call FUN_00021088: ratings start at 45 (0x2d),
   // the team stat globals start at zero and are incremented by the events the
@@ -15,25 +17,25 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
   // possession frames). This is a compact event-driven port of that flow;
   // it shares the team-strength inputs, referee table, post-match rating
   // scaling (FUN_00023f14) and persistence format with simulateMatch.
-  function simulateLiveMatch(homeId, awayId, rng, game) {
+  function simulateLiveMatch(homeId: number, awayId: number, rng: Random, game: MatchGame) {
     return createLiveMatch(homeId,awayId,rng,game).advance(90);
   }
 
   // Each kick-off gets one random stream and event log. Only new minutes consume draws.
-  function createLiveMatch(homeId,awayId,rng,game,assignedReferee,cupFixture) {
+  function createLiveMatch(homeId: number, awayId: number, rng: Random, game: MatchGame, assignedReferee?: Referee, cupFixture?: CupFixture) {
     const tie=cupFixture?.pairs.find(pair=>pair.home===homeId && pair.away===awayId);
-    const decisive=tie && ["knockout","replay","second"].includes(cupFixture.mode);
+    const decisive=tie && cupFixture && ["knockout","replay","second"].includes(cupFixture.mode);
     let endMinute=90;
     const hp = teamPower(homeId, game);
     const ap = teamPower(awayId, game);
-    const homeTeam = TEAM_BY_ID.get(homeId);
-    const awayTeam = TEAM_BY_ID.get(awayId);
+    const homeTeam = matchTeam(TEAM_BY_ID, homeId);
+    const awayTeam = matchTeam(TEAM_BY_ID, awayId);
     const refereeIdx = Math.floor(rng() * REFEREE_NAMES.length);
     const referee = assignedReferee || { name: REFEREE_NAMES[refereeIdx], rating: REFEREE_RATINGS[refereeIdx] };
-    const rint = (n) => (rng.int ? rng.int(n) : Math.floor(rng() * n));
+    const rint = (n: number) => (rng.int ? rng.int(n) : Math.floor(rng() * n));
     const homeAggression = clamp(ensureTeamState(game, homeId).aggression, 0, 2);
     const awayAggression = clamp(ensureTeamState(game, awayId).aggression, 0, 2);
-    const makeRows = (roles) => roles.map((r) => {
+    const makeRows = (roles: Selection[]) => roles.map((r) => {
       const st = r.state || { condition: 100, form: 50 };
       const startCondition = clamp(Math.round(st.condition != null ? st.condition : 100), 10, 100);
       const drainRange = Math.max(1, 17 - Math.floor(startCondition / 7));
@@ -52,14 +54,14 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         minutes:0, drain:Math.floor(rng()*drainRange), condition:startCondition
       };
     });
-    let homeRows = makeRows(hp.roles);
-    let awayRows = makeRows(ap.roles);
-    const retired=[];
+    let homeRows: LiveRow[] = makeRows(hp.roles);
+    let awayRows: LiveRow[] = makeRows(ap.roles);
+    const retired: LiveRow[]=[];
     const homeManager=homeId===game.teamId;
     let elapsed=0, expectedHome=0, expectedAway=0;
-    const result={};
-    const available=r=>!r.red && !r.injured;
-    function syncPlayers(rows,roles) {
+    let finished: LiveResult | undefined;
+    const available=(r: Pick<LiveRow,"red"|"injured">)=>!r.red && !r.injured;
+    function syncPlayers(rows: LiveRow[],roles: Selection[]) {
       const current=new Map(rows.map(r=>[r.id,r]));
       const next=roles.map(({player})=>player.id);
       const leaving=rows.filter(r=>!next.includes(r.id));
@@ -72,19 +74,22 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         return row;
       });
     }
-    const homeStats = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
-    const awayStats = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
-    const events = [];
-    const possessionFrames = [],passes=[];
+    const emptyStats = (): LiveStats => ({
+      shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50,
+      fouls: 0, yellow: 0, red: 0, injuries: 0, passes: 0, completed: 0,
+      interceptions: 0, passesOut: 0, throwIns: 0, saves: 0
+    });
+    const homeStats = emptyStats(), awayStats = emptyStats();
+    const events: MatchEvent[] = [];
+    const possessionFrames: number[] = [];
+    const passes: LiveResult["passes"] = [];
+    const result: ExtraTime & Pick<LiveResult, "passes"> = {passes};
     // Store only totals in cup results and saved games.
-    Object.defineProperty(result,"passes",{value:passes});
+    Object.defineProperty(result,"passes",{enumerable:false,writable:false,configurable:false});
     const passingRng=mulberry32(rng.getState?.() ?? Math.floor(rng()*0xffffffff));
-    let homeBall=true,carrier=null;
-    for(const stats of [homeStats,awayStats]) Object.assign(stats,{passes:0,completed:0,interceptions:0,passesOut:0,throwIns:0,saves:0});
-    const restart=(home,id=null)=>{homeBall=home;carrier=id;};
-    const origPool = (typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN))
-      ? window.USM2_COMMENTARY_PLAIN
-      : (typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : []);
+    let homeBall=true,carrier: number | null=null;
+    const restart=(home: boolean,id: number | null=null)=>{homeBall=home;carrier=id;};
+    const origPool = commentary();
     // Keep the draw range of the shipped 583-line pack even with no text.
     // The DOS generator advances by a different amount for ranges below 256.
     const origLine = () => {
@@ -92,7 +97,7 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
       const slot=rint(slots);
       return origPool[Math.floor(slot*origPool.length/slots)];
     };
-    const pickRow = (rows, weightFn, excludeId) => {
+    const pickRow = (rows: LiveRow[], weightFn: (row: LiveRow)=>number, excludeId?: number) => {
       let total = 0;
       for (const r of rows) {
         if (!available(r) || r.id === excludeId) continue;
@@ -107,9 +112,9 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
       }
       return null;
     };
-    function advance(target,current=game,message) {
+    function advance(target: number,current=game,message?: string): LiveResult {
       if (!Number.isInteger(target) || target<elapsed || target>endMinute) throw new RangeError("Invalid match minute");
-      if (elapsed===endMinute) return result;
+      if (finished) return finished;
       const hpNow=homeManager?teamPower(homeId,current):hp;
       const apNow=homeManager?ap:teamPower(awayId,current);
       if (homeManager) homeRows=syncPlayers(homeRows,hpNow.roles);
@@ -127,8 +132,8 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         if (available(row) && tactics.individualInstructions?.[row.id]==="Man 2 Man")
           marked.add(tactics.marks?.[row.id] ?? opponents[11-i]?.id);
       });
-      const scorerWeight=r=>baseShot(r)*(marked.has(r.id)?0.65:1);
-      const assistWeight=r=>basePass(r)*(marked.has(r.id)?0.8:1);
+      const scorerWeight=(r: LiveRow)=>baseShot(r)*(marked.has(r.id)?0.65:1);
+      const assistWeight=(r: LiveRow)=>basePass(r)*(marked.has(r.id)?0.8:1);
       const anyWeight = () => 1;
       const homeRatingDiff = ((Number(homeTeam.ratingA) || 10) - (Number(awayTeam.ratingB) || 10)) * 0.022;
       const awayRatingDiff = ((Number(awayTeam.ratingA) || 10) - (Number(homeTeam.ratingB) || 10)) * 0.022;
@@ -142,23 +147,23 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
       const awayChanceP = (homeManager?risk:tempo*(direct?1.04:1)) * (rig===awayId?0.65:1) * (awayRate / 0.22) / 90 * (1+(awayId===game.teamId?influence.attack:-influence.defense));
       const pBias = clamp(0.5 + (hpNow.totals.total - apNow.totals.total) / 700 + possessionShift + 0.035, 0.28, 0.72);
 
-      const shape=(home,power,rows)=>passingShape(power.roles,rows,
+      const shape=(home: boolean,power: Power,rows: LiveRow[])=>passingShape(power.roles,rows,
         home===homeManager?tactics.formation:DEFAULT_FORMATION,
         home===homeManager?tactics.individualInstructions:null,home);
       const homeShape=shape(true,hpNow,homeRows),awayShape=shape(false,apNow,awayRows);
-      function goalChance(defenders) {
+      function goalChance(defenders: typeof homeShape) {
         const keeper=defenders.find(p=>p.row.role==="GK");
         return keeper?clamp(0.22+(50-keeper.keeping)*0.0014,0.15,0.29):0.36;
       }
 
-      function setPieceTaker(isHome,key,weight) {
+      function setPieceTaker(isHome: boolean,key: Taker,weight: (r: LiveRow)=>number) {
         const rows=isHome?homeRows:awayRows;
         const chosen=isHome===homeManager && rows.find(r=>r.id===tactics[key] && available(r));
         const fallback=pickRow(rows.filter(r=>r.role!=="GK"),weight);
         return chosen || fallback || rows.find(available);
       }
 
-      const pushShotOff = (minute, isHome) => {
+      const pushShotOff = (minute: number, isHome: boolean) => {
         const teamId = isHome ? homeId : awayId;
         const team = isHome ? homeTeam : awayTeam;
         const rows = isHome ? homeRows : awayRows;
@@ -173,7 +178,7 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
           text: custom || `${shooter ? shooter.name : team.name} shoots from distance — just wide.`
         });
       };
-      const pushShotOn = (minute, isHome, penaltyTaker=null) => {
+      const pushShotOn = (minute: number, isHome: boolean, penaltyTaker: LiveRow | null=null) => {
         const teamId = isHome ? homeId : awayId;
         const team = isHome ? homeTeam : awayTeam;
         const oppTeam = isHome ? awayTeam : homeTeam;
@@ -191,10 +196,10 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         events.push({
           minute, type: "chance", teamId, playerId: shooter ? shooter.id : null,
           stat: "shotOn", kind: "save", keeperId:stopper?.id, penalty:!!penaltyTaker,
-          text: penaltyTaker ? "Penalty saved! "+shooter.name+" is denied." : custom || `Good save! ${oppTeam.name}'s keeper keeps out ${shooter ? shooter.name : team.name}.`
+          text: penaltyTaker ? "Penalty saved! "+penaltyTaker.name+" is denied." : custom || `Good save! ${oppTeam.name}'s keeper keeps out ${shooter ? shooter.name : team.name}.`
         });
       };
-      const pushGoal = (minute, isHome, penalty) => {
+      const pushGoal = (minute: number, isHome: boolean, penalty: LiveRow | false) => {
         const teamId = isHome ? homeId : awayId;
         const team = isHome ? homeTeam : awayTeam;
         const rows = isHome ? homeRows : awayRows;
@@ -221,7 +226,7 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
           text: `Goal for ${team.name}! ${scorer.name} finds the net.` + (assist ? ` (assist: ${assist.name})` : "")
         });
       };
-      const pushCorner = (minute, isHome) => {
+      const pushCorner = (minute: number, isHome: boolean) => {
         const teamId = isHome ? homeId : awayId;
         const team = isHome ? homeTeam : awayTeam;
         const stats = isHome ? homeStats : awayStats;
@@ -277,7 +282,7 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         const homeFinish=goalChance(a),awayFinish=goalChance(h);
         expectedHome+=homeP*homeFinish;
         expectedAway+=awayP*awayFinish;
-        const attempt=(home,finish)=>{
+        const attempt=(home: boolean,finish: number)=>{
           const roll=rng();
           if (roll<finish) pushGoal(minute,home,false);
           else if (roll<finish+0.36) pushShotOff(minute,home);
@@ -367,7 +372,6 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         for (const isHome of [true, false]) {
           if (rng() >= 0.0012) continue;
           const rows = isHome ? homeRows : awayRows;
-          const team = isHome ? homeTeam : awayTeam;
           const pool = rows.filter(available);
           if (!pool.length) continue;
           const p = pool[rint(pool.length)];
@@ -405,13 +409,13 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         scaleMatchRatings(allHome,allAway,homeGoals,awayGoals);
         if (tied) result.pens=shootout(rng);
       }
-      const finalizeRows = (rows) => rows.map(({drain,...r}) => ({
+      const finalizeRows = (rows: LiveRow[]) => rows.map(({drain,...r}) => ({
         ...r,
         rating: clamp(Math.round(r.rating), 1, elapsed===endMinute?99:100),
         condition: clamp(Math.round(r.condition-drain*r.minutes/90), 10, 100)
       }));
       // Preserve event order within each minute, including penalties and cards.
-      Object.assign(result,{
+      const snapshot: LiveResult = Object.assign(result,{
         homeId,
         awayId,
         homeName: homeTeam.name,
@@ -424,10 +428,11 @@ export function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, ri
         events,
         stats: { home: homeStats, away: awayStats },
         ratings: { home: finalizeRows(allHome), away: finalizeRows(allAway) },
-        live: true,
+        live: true as const,
         possessionFrames
       });
-      return result;
+      if (elapsed===endMinute) finished=snapshot;
+      return snapshot;
     }
     return {advance};
   }

@@ -4,7 +4,7 @@ import { formationPositions } from "./formations";
 import type { MatchRow } from "./types";
 
 interface BoardPoint { x: number; y: number; move?: string }
-interface Tactics {
+export interface Tactics {
   formation: string;
   boards?: Record<string, BoardPoint[]>;
   individualInstructions?: Record<number, string>;

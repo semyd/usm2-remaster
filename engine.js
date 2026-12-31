@@ -272,6 +272,18 @@
     return { home, away, kicks };
   }
 
+  // src/engine/match/shared.ts
+  function commentary() {
+    const local = typeof window !== "undefined" && window.USM2_COMMENTARY_PLAIN;
+    if (Array.isArray(local)) return local;
+    return Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : [];
+  }
+  function matchTeam(teams, id) {
+    const team = teams.get(id);
+    if (!team) throw new RangeError("Unknown match team " + id);
+    return team;
+  }
+
   // src/engine/match/tables.ts
   var SCORE_TABLE = [
     [0, 11, 22, 10, 1, 0, 0, 11, 21, 12],
@@ -322,13 +334,13 @@
   var REFEREE_RATINGS = [16, 13, 11, 10, 8, 6, 5, 2, 0, -1, -3, -5, -6, -8, -10, -11, -13];
   var INCIDENT_TABLE = [0, 0, 0, 1, 1, 1, 1, 2, 2, 3, 4];
 
-  // src/engine/match/instant.js
+  // src/engine/match/instant.ts
   function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }) {
     function simulateMatch(homeId, awayId, rng, game) {
       const hp = teamPower(homeId, game);
       const ap = teamPower(awayId, game);
-      const homeTeam = TEAM_BY_ID.get(homeId);
-      const awayTeam = TEAM_BY_ID.get(awayId);
+      const homeTeam = matchTeam(TEAM_BY_ID, homeId);
+      const awayTeam = matchTeam(TEAM_BY_ID, awayId);
       const refereeIdx = Math.floor(rng() * REFEREE_NAMES.length);
       const referee = { name: REFEREE_NAMES[refereeIdx], rating: REFEREE_RATINGS[refereeIdx] };
       const homeAggression = clamp(ensureTeamState(game, homeId).aggression, 0, 2);
@@ -469,7 +481,7 @@
       homeStats.possession = possHome;
       awayStats.possession = 100 - possHome;
       const events = [];
-      const addGoals = (rows, goals, team, teamId, stats, opponentRows) => {
+      const addGoals = (rows, goals, team, teamId, opponentRows) => {
         for (let i = 0; i < goals; i++) {
           const scorer = pickFrom(rows, (r) => scorerWeight(r) * (1 + r.rating / 100));
           if (!scorer) continue;
@@ -549,8 +561,8 @@
           }
         }
       };
-      addGoals(homeRows, homeGoals, homeTeam, homeId, homeStats, awayRows);
-      addGoals(awayRows, awayGoals, awayTeam, awayId, awayStats, homeRows);
+      addGoals(homeRows, homeGoals, homeTeam, homeId, awayRows);
+      addGoals(awayRows, awayGoals, awayTeam, awayId, homeRows);
       addDiscipline(homeRows, homeTeam, homeId, homeStats, homeAggression);
       addDiscipline(awayRows, awayTeam, awayId, awayStats, awayAggression);
       homeStats.freeKicks = clamp(10 + 3 * (awayStats.yellow + awayStats.red + awayStats.injuries) + rint(4), 4, 40);
@@ -580,9 +592,9 @@
         let lineIdx = Math.floor(rng() * lines.length);
         if (lineIdx === 2) {
           if (!oppKeeper || !savesLeft.get(teamId)) lineIdx = 3;
-          else savesLeft.set(teamId, savesLeft.get(teamId) - 1);
+          else savesLeft.set(teamId, (savesLeft.get(teamId) ?? 0) - 1);
         }
-        const origPool = typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN) ? window.USM2_COMMENTARY_PLAIN : typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : [];
+        const origPool = commentary();
         const originalLine = lineIdx === 0 ? origPool[Math.floor(rng() * origPool.length)] : null;
         if (lineIdx === 1 && shooter) shooter.rating += 1;
         if (lineIdx === 2 && oppKeeper) oppKeeper.rating += 1;
@@ -590,7 +602,7 @@
           minute: 1 + Math.floor(rng() * 90),
           type: "chance",
           teamId,
-          ...lineIdx === 2 ? { kind: "save", stat: "shotOn", keeperId: oppKeeper.id, playerId: shooter?.id } : {},
+          ...lineIdx === 2 ? { kind: "save", stat: "shotOn", keeperId: oppKeeper?.id, playerId: shooter?.id } : {},
           text: originalLine || lines[lineIdx]
         });
       }
@@ -618,6 +630,7 @@
           attempt.penalty = true;
           const player = (isHome ? homeRows : awayRows).find((r) => r.id === attempt.playerId);
           const team = isHome ? homeTeam : awayTeam;
+          if (!player) throw new Error("Missing penalty taker");
           attempt.text = attempt.type === "goal" ? `Goal for ${team.name}! ${player.name} scores from the spot.` : `Penalty saved! ${(isHome ? awayTeam : homeTeam).name}\u2019s goalkeeper denies ${player.name}.`;
         }
       }
@@ -733,19 +746,19 @@
     };
   }
 
-  // src/engine/match/live.js
+  // src/engine/match/live.ts
   function createLiveSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }) {
     function simulateLiveMatch(homeId, awayId, rng, game) {
       return createLiveMatch(homeId, awayId, rng, game).advance(90);
     }
     function createLiveMatch(homeId, awayId, rng, game, assignedReferee, cupFixture) {
       const tie = cupFixture?.pairs.find((pair) => pair.home === homeId && pair.away === awayId);
-      const decisive = tie && ["knockout", "replay", "second"].includes(cupFixture.mode);
+      const decisive = tie && cupFixture && ["knockout", "replay", "second"].includes(cupFixture.mode);
       let endMinute = 90;
       const hp = teamPower(homeId, game);
       const ap = teamPower(awayId, game);
-      const homeTeam = TEAM_BY_ID.get(homeId);
-      const awayTeam = TEAM_BY_ID.get(awayId);
+      const homeTeam = matchTeam(TEAM_BY_ID, homeId);
+      const awayTeam = matchTeam(TEAM_BY_ID, awayId);
       const refereeIdx = Math.floor(rng() * REFEREE_NAMES.length);
       const referee = assignedReferee || { name: REFEREE_NAMES[refereeIdx], rating: REFEREE_RATINGS[refereeIdx] };
       const rint = (n) => rng.int ? rng.int(n) : Math.floor(rng() * n);
@@ -777,7 +790,7 @@
       const retired = [];
       const homeManager = homeId === game.teamId;
       let elapsed = 0, expectedHome = 0, expectedAway = 0;
-      const result = {};
+      let finished;
       const available = (r) => !r.red && !r.injured;
       function syncPlayers(rows, roles) {
         const current = new Map(rows.map((r) => [r.id, r]));
@@ -792,19 +805,36 @@
           return row;
         });
       }
-      const homeStats = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
-      const awayStats = { shotsOn: 0, shotsOff: 0, freeKicks: 0, corners: 0, possession: 50, fouls: 0, yellow: 0, red: 0, injuries: 0 };
+      const emptyStats = () => ({
+        shotsOn: 0,
+        shotsOff: 0,
+        freeKicks: 0,
+        corners: 0,
+        possession: 50,
+        fouls: 0,
+        yellow: 0,
+        red: 0,
+        injuries: 0,
+        passes: 0,
+        completed: 0,
+        interceptions: 0,
+        passesOut: 0,
+        throwIns: 0,
+        saves: 0
+      });
+      const homeStats = emptyStats(), awayStats = emptyStats();
       const events = [];
-      const possessionFrames = [], passes = [];
-      Object.defineProperty(result, "passes", { value: passes });
+      const possessionFrames = [];
+      const passes = [];
+      const result = { passes };
+      Object.defineProperty(result, "passes", { enumerable: false, writable: false, configurable: false });
       const passingRng = mulberry32(rng.getState?.() ?? Math.floor(rng() * 4294967295));
       let homeBall = true, carrier = null;
-      for (const stats of [homeStats, awayStats]) Object.assign(stats, { passes: 0, completed: 0, interceptions: 0, passesOut: 0, throwIns: 0, saves: 0 });
       const restart = (home, id = null) => {
         homeBall = home;
         carrier = id;
       };
-      const origPool = typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN) ? window.USM2_COMMENTARY_PLAIN : typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : [];
+      const origPool = commentary();
       const origLine = () => {
         const slots = 583;
         const slot = rint(slots);
@@ -827,7 +857,7 @@
       };
       function advance(target, current = game, message) {
         if (!Number.isInteger(target) || target < elapsed || target > endMinute) throw new RangeError("Invalid match minute");
-        if (elapsed === endMinute) return result;
+        if (finished) return finished;
         const hpNow = homeManager ? teamPower(homeId, current) : hp;
         const apNow = homeManager ? ap : teamPower(awayId, current);
         if (homeManager) homeRows = syncPlayers(homeRows, hpNow.roles);
@@ -917,7 +947,7 @@
             kind: "save",
             keeperId: stopper?.id,
             penalty: !!penaltyTaker,
-            text: penaltyTaker ? "Penalty saved! " + shooter.name + " is denied." : custom || `Good save! ${oppTeam.name}'s keeper keeps out ${shooter ? shooter.name : team.name}.`
+            text: penaltyTaker ? "Penalty saved! " + penaltyTaker.name + " is denied." : custom || `Good save! ${oppTeam.name}'s keeper keeps out ${shooter ? shooter.name : team.name}.`
           });
         };
         const pushGoal = (minute, isHome, penalty) => {
@@ -1144,7 +1174,6 @@
           for (const isHome of [true, false]) {
             if (rng() >= 12e-4) continue;
             const rows = isHome ? homeRows : awayRows;
-            const team = isHome ? homeTeam : awayTeam;
             const pool = rows.filter(available);
             if (!pool.length) continue;
             const p = pool[rint(pool.length)];
@@ -1188,7 +1217,7 @@
           rating: clamp(Math.round(r.rating), 1, elapsed === endMinute ? 99 : 100),
           condition: clamp(Math.round(r.condition - drain * r.minutes / 90), 10, 100)
         }));
-        Object.assign(result, {
+        const snapshot = Object.assign(result, {
           homeId,
           awayId,
           homeName: homeTeam.name,
@@ -1204,7 +1233,8 @@
           live: true,
           possessionFrames
         });
-        return result;
+        if (elapsed === endMinute) finished = snapshot;
+        return snapshot;
       }
       return { advance };
     }

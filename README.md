@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 262 · 1996/97 season · English interface**
+**Build 263 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[Build 263](.dev/re/analysis/build-263.md)** moves both match simulation loops to strict TypeScript. All 672 Instant fixtures, 64 Live fixtures and eight career steps matched the Build 261 baseline.
 
 **[Build 262](.dev/re/analysis/build-262.md)** separates Live and Instant into source modules and adds strict TypeScript checks for shared match rules. A replay comparison covers 736 matches and eight save-and-reload steps.
 
@@ -65,7 +67,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 262 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 263 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | Assistant Manager | Formation suggestion |
 | :---: | :---: |
@@ -108,7 +110,7 @@ The launcher comes from build 262 and the match views from build 248. The HD off
 </details>
 
 <details>
-<summary>View the build 262 main menu</summary>
+<summary>View the build 263 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -196,7 +198,7 @@ npm run build
 npm test
 ```
 
-Commit the regenerated engine.js with your source changes. Without the private assets, use `npm run check` to verify the TypeScript modules and bundle. The [migration notes](.dev/re/analysis/build-262.md) describe the checks and remaining JavaScript modules.
+Commit the regenerated engine.js with your source changes. Without the private assets, use `npm run check` to verify the TypeScript modules and bundle. The [migration notes](.dev/re/analysis/build-263.md) describe the checks and remaining JavaScript modules.
 
 ## Running tests
 

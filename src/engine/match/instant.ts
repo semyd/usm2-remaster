@@ -1,15 +1,17 @@
+import type { Context, MatchEvent, MatchGame, Random, Selection, RatingRow, Team, MatchResult } from "./types";
+import { commentary, matchTeam } from "./shared";
 import { clamp } from "../../core/math";
 import { scaleMatchRatings } from "./ratings";
 import { matchWeights } from "./board";
 import { REFEREE_NAMES, REFEREE_RATINGS, SCORE_TABLE, INCIDENT_TABLE } from "./tables";
 import { formationDef, DEFAULT_FORMATION } from "./formations";
 
-export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }) {
-  function simulateMatch(homeId, awayId, rng, game) {
+export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState, riggedSide }: Context) {
+  function simulateMatch(homeId: number, awayId: number, rng: Random, game: MatchGame): MatchResult {
     const hp = teamPower(homeId, game);
     const ap = teamPower(awayId, game);
-    const homeTeam = TEAM_BY_ID.get(homeId);
-    const awayTeam = TEAM_BY_ID.get(awayId);
+    const homeTeam = matchTeam(TEAM_BY_ID, homeId);
+    const awayTeam = matchTeam(TEAM_BY_ID, awayId);
     const refereeIdx = Math.floor(rng() * REFEREE_NAMES.length);
     const referee = { name: REFEREE_NAMES[refereeIdx], rating: REFEREE_RATINGS[refereeIdx] };
     const homeAggression = clamp(ensureTeamState(game, homeId).aggression, 0, 2);
@@ -17,12 +19,12 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     // Exact DOS formation interaction (FUN_00021088): attack/defence cross
     // terms from the four line totals, then the 110% home advantage, the
     // 1100 cap with excess transferred to the opponent, and division by 221.
-    const formationFor = (teamId) => {
+    const formationFor = (teamId: number) => {
       if (game.local?.clubs[teamId]) return formationDef(game.local.clubs[teamId].tactics.formation);
       if (game && Number(teamId) === game.teamId && game.tactics) return formationDef(game.tactics.formation);
       return formationDef(DEFAULT_FORMATION);
     };
-    const factorsFor = (f) => {
+    const factorsFor = (f: ReturnType<typeof formationDef>) => {
       if (f.def > 4) return { atk: 3, def: 5 };
       if (f.fwd > 2) return { atk: 5, def: 3 };
       return { atk: 4, def: 4 };
@@ -56,7 +58,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
       } else if (aBucket < 4) aBucket++; else if (hBucket > 0) hBucket--;
     }
     const slot = SCORE_TABLE[hBucket * 5 + aBucket];
-    const rint = (n) => (rng.int ? rng.int(n) : Math.floor(rng() * n));
+    const rint = (n: number) => (rng.int ? rng.int(n) : Math.floor(rng() * n));
     const picked = slot[rint(slot.length)] || 0;
     let homeGoals = Math.floor(picked / 10);
     let awayGoals = picked % 10;
@@ -81,7 +83,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     const homeXg = sumH / slot.length;
     const awayXg = sumA / slot.length;
 
-    const makeRows = (roles) => roles.map((r) => {
+    const makeRows = (roles: Selection[]) => roles.map((r) => {
       const st = r.state || { condition: 100, form: 50 };
       // Original post-match condition drain: RNG(17 - floor(condition/7)),
       // clamped to a floor of 10.
@@ -103,7 +105,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     const homeRows = makeRows(hp.roles);
     const awayRows = makeRows(ap.roles);
 
-    const pickFrom = (rows, weightFn, excludeId) => {
+    const pickFrom = (rows: RatingRow[], weightFn: (row: RatingRow)=>number, excludeId?: number) => {
       let total = 0;
       for (const r of rows) {
         if (excludeId != null && r.id === excludeId) continue;
@@ -141,8 +143,8 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     homeStats.possession = possHome;
     awayStats.possession = 100 - possHome;
 
-    const events = [];
-    const addGoals = (rows, goals, team, teamId, stats, opponentRows) => {
+    const events: MatchEvent[] = [];
+    const addGoals = (rows: RatingRow[], goals: number, team: Team, teamId: number, opponentRows: RatingRow[]) => {
       for (let i = 0; i < goals; i++) {
         const scorer = pickFrom(rows, (r) => scorerWeight(r) * (1 + r.rating / 100));
         if (!scorer) continue;
@@ -175,7 +177,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     // si = 2 - team aggression (byte +0xcf); threshold = 40 + 8*si + referee
     // tendency (-13..16); count = table[0xdc124 + si + RNG(9)]. The same
     // roll/count drives both the foul/card loop and the injury loop.
-    const addDiscipline = (rows, team, teamId, stats, aggression) => {
+    const addDiscipline = (rows: RatingRow[], team: Team, teamId: number, stats: typeof homeStats, aggression: number) => {
       const si = 2 - clamp(Number(aggression) || 0, 0, 2);
       const threshold = 40 + si * 8 + referee.rating;
       if (Math.floor(rng() * 100) < threshold) {
@@ -218,8 +220,8 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
         }
       }
     };
-    addGoals(homeRows, homeGoals, homeTeam, homeId, homeStats, awayRows);
-    addGoals(awayRows, awayGoals, awayTeam, awayId, awayStats, homeRows);
+    addGoals(homeRows, homeGoals, homeTeam, homeId, awayRows);
+    addGoals(awayRows, awayGoals, awayTeam, awayId, homeRows);
     addDiscipline(homeRows, homeTeam, homeId, homeStats, homeAggression);
     addDiscipline(awayRows, awayTeam, awayId, awayStats, awayAggression);
     // CPU/Instant simulator path (FUN_00021088): free-kick totals base 10
@@ -231,7 +233,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
     awayStats.freeKicks = clamp(10 + 3 * (homeStats.yellow + homeStats.red + homeStats.injuries) + rint(4), 4, 40);
 
     scaleMatchRatings(homeRows,awayRows,homeGoals,awayGoals);
-    const finalizeRows = (rows) => rows.map((r) => ({
+    const finalizeRows = (rows: RatingRow[]) => rows.map((r) => ({
       ...r,
       rating: clamp(Math.round(r.rating), 1, 99),
       condition: clamp(Math.round(r.condition), 10, 100)
@@ -258,11 +260,9 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
       let lineIdx = Math.floor(rng() * lines.length);
       if (lineIdx === 2) {
         if (!oppKeeper || !savesLeft.get(teamId)) lineIdx = 3;
-        else savesLeft.set(teamId,savesLeft.get(teamId)-1);
+        else savesLeft.set(teamId,(savesLeft.get(teamId) ?? 0)-1);
       }
-      const origPool = (typeof window !== "undefined" && Array.isArray(window.USM2_COMMENTARY_PLAIN))
-        ? window.USM2_COMMENTARY_PLAIN
-        : (typeof globalThis !== "undefined" && Array.isArray(globalThis.USM2_COMMENTARY_PLAIN) ? globalThis.USM2_COMMENTARY_PLAIN : []);
+      const origPool = commentary();
       const originalLine = lineIdx === 0 ? origPool[Math.floor(rng() * origPool.length)] : null;
       // Original rating side-effects for chances: shooter +1, save/keeper +1
       // on the keeper-save line; offside/chance messages have no card impact.
@@ -272,7 +272,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
         minute: 1 + Math.floor(rng() * 90),
         type: "chance",
         teamId,
-        ...(lineIdx === 2 ? {kind:"save",stat:"shotOn",keeperId:oppKeeper.id,playerId:shooter?.id} : {}),
+        ...(lineIdx === 2 ? {kind:"save",stat:"shotOn",keeperId:oppKeeper?.id,playerId:shooter?.id} : {}),
         text: originalLine || lines[lineIdx]
       });
     }
@@ -308,6 +308,7 @@ export function createInstantSimulator({ teamPower, TEAM_BY_ID, ensureTeamState,
         attempt.penalty = true;
         const player = (isHome ? homeRows : awayRows).find(r => r.id === attempt.playerId);
         const team = isHome ? homeTeam : awayTeam;
+        if (!player) throw new Error("Missing penalty taker");
         attempt.text = attempt.type === "goal"
           ? `Goal for ${team.name}! ${player.name} scores from the spot.`
           : `Penalty saved! ${(isHome ? awayTeam : homeTeam).name}’s goalkeeper denies ${player.name}.`;
