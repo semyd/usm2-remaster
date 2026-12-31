@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [258](build-258.md) | Roads and office | Click positions, player files, opponent reports, chairman and transfers |
 | [257](build-257.md) | Ticket desk | Highbury, seven DOS saves, price controls and ticket settings exchange |
 | [256](build-256.md) | Local multiplayer | Two to eight managers, shared fixtures, saved turns and season decisions |
 | [255](build-255.md) | Training, accounts and saves | Coaching, camp expenses, wages, loan payments, passes and eight named careers |

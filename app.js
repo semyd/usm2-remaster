@@ -411,6 +411,7 @@
   }
 
   function playSfx(name) {
+    if (state.screen==="transfers" && name==="TURN.WAV") return;
     if (hub?.open) return;
     if (!state.options.sound || typeof Audio !== "function") return;
     try {
@@ -1417,11 +1418,13 @@
       const c = cells[i];
       if (px < c.x || px >= c.x + c.w || py < c.y || py >= c.y + c.h) continue;
       const cls = groundClassifyCell(c);
-      if (cls.kind === "other" || ((cls.kind==="stand" || cls.kind==="construction") && !groundPixel(c,px,py))) continue;
+      if (cls.kind === "other" || ((cls.kind==="road" || cls.kind==="stand" || cls.kind==="construction") && !groundPixel(c,px,py))) continue;
       return Object.assign({ cell: c, empty: false }, cls);
     }
     const ox = px / 3;
     const oy = py / 3;
+    if (state.groundBuildId==="road")
+      return {...Engine.roadAnchor(ox,oy),empty:true,kind:"ground"};
     let row = Math.floor((oy - 46) / 4);
     row = Math.max(0, Math.min(Engine.GROUND_MAP_ROWS - 1, row));
     let col = Math.floor((ox + 16 - (row & 1) * 8) / 16);
@@ -1545,6 +1548,42 @@
     }
   }
 
+  function drawRoadPreview(ctx,hover) {
+    if (!groundAtlas.ready) return;
+    const {row,col}=hover;
+    let preview=groundView.roadPreview;
+    if (!preview || preview.row!==row || preview.col!==col) {
+      const info=groundPlacementInfo("road",row,col,0);
+      const map=state.game.ground.map.slice();
+      const tiles=[];
+      for (let i=0;i<info.shape.grid.length;i++) {
+        if (info.shape.grid[i]!==79) continue;
+        const r=row+(i>>1),c=col+(i&1);
+        if (r<0 || r>=Engine.GROUND_MAP_ROWS || c<0 || c>=Engine.GROUND_MAP_COLS) continue;
+        map[r*Engine.GROUND_MAP_COLS+c]=79;
+        tiles.push({r,c});
+      }
+      preview=groundView.roadPreview={row,col,ok:info.ok,tiles:tiles.map(({r,c})=>({
+        x:(-16+(r&1)*8+c*16)*3,y:(46+r*4-8)*3,
+        rect:groundSpriteForCell(state.game,GROUND_TILE_TABLE[groundRoadCode(map,r,c)][2])
+      }))};
+    }
+    ctx.save();
+    ctx.imageSmoothingEnabled=false;
+    for (const {x,y,rect} of preview.tiles) {
+      if (rect) ctx.drawImage(groundAtlas.img,...rect,x,y,48,24);
+    }
+    if (!preview.ok) {
+      const x=3*(16*col+(row&1?0:8)),y=3*(46+4*row);
+      ctx.beginPath();
+      ctx.moveTo(x,y-24);ctx.lineTo(x+48,y);ctx.lineTo(x,y+24);ctx.lineTo(x-48,y);
+      ctx.closePath();
+      ctx.fillStyle="rgba(200,45,0,.4)";ctx.fill();
+      ctx.lineWidth=3;ctx.strokeStyle="#ffae55";ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawGroundHighlights(ctx, now) {
     if (!groundView) return;
     const pulse = 0.55 + 0.25 * Math.sin((now || 0) / 240);
@@ -1580,6 +1619,7 @@
     const facId = state.groundBuildId;
     const hover = groundView.hoverCell;
     if (facId && hover && hover.row != null) {
+      if (facId==="road") return drawRoadPreview(ctx,hover);
       const info = groundPlacementInfo(facId, hover.row, hover.col, state.groundRotation);
       const shape = info.shape || (Engine.facilityShape((Engine.GROUND_FACILITIES.find((f) => f.id === facId) || {}).typeId, state.groundRotation));
       if (shape) {
@@ -1763,6 +1803,11 @@
       if (!tip) return;
       if (!groundView) return;
       const pt = groundPointFromEvent(canvas, event);
+      if (state.groundBuildId==="road") {
+        groundView.hoverCell=groundCellFromPoint(pt.x,pt.y);
+        canvas.style.cursor="default";
+        return;
+      }
       let text = "";
       let wrong = false;
       if (state.groundBuildId) {
@@ -1853,6 +1898,12 @@
         }
         const result = Engine.applyFacilityBuild(state.game,info.def.id,{row,col,rotation:state.groundRotation});
         if (!result.ok) { showToast(result.error); return; }
+        if (info.def.id==="road") {
+          groundView.roadPreview=null;
+          buildGroundScene();
+          groundView.hoverCell=null;
+          return;
+        }
         renderOverlay();
         if (result.placement.weeks) showToast(siteLabel(result.placement));
         if (groundView) groundView.hoverCell={row,col};
@@ -2139,7 +2190,7 @@
     if (state.groundBuildId) return `<div class="ground-screen placing">
       <canvas id="groundCanvas" class="ground-canvas" width="1920" height="1440" aria-label="Place building"></canvas>
       <div id="groundTip" class="ground-tip" hidden></div>
-      <button class="place-cancel" data-action="groundCancelBuild">Cancel</button>
+      <button class="place-cancel" ${state.groundBuildId==="road"?"hidden":""} data-action="groundCancelBuild">Cancel</button>
       </div>`;
     const panel = improvements ? groundImprovements(ground,fin,capacity) : state.groundPanel ? `
       <div class="ground-side is-open">
@@ -2469,7 +2520,7 @@
 
   function cabinetPlayerData() {
     const t = currentTeam();
-    const squad = Engine.getSquad(t.id, 30, state.game);
+    const squad = Engine.getSquad(t.id, 30, state.game).sort((a,b)=>a.id-b.id);
     const states = state.game.playerState || {};
     const selected = squad.find((p) => p.id === Number(state.cabinetPlayerId)) || squad[0];
     return { t, squad, states, selected };
@@ -2483,8 +2534,7 @@
   }
 
   function cabinetPlayersView() {
-    const { t, squad, states, selected } = cabinetPlayerData();
-    const st = selected ? (states[selected.id] || {}) : {};
+    const { squad, states } = cabinetPlayerData();
     const views = {
       Wages: ["Valuation","Wages","Contract","Status"],
       Stats: ["Age","Ability","Fitness","Form"],
@@ -2510,41 +2560,6 @@
       };
       return `<button class="file-line" data-action="cabSelectPlayer" data-player="${p.id}">${cells([p.surname+", "+p.first,...data[view]])}</button>`;
     }).join("");
-    const details = state.modal === "cabDetails" && selected ? `
-      <div class="cab-detail-grid">
-        <div><span>Name</span><strong>${esc(selected.first)} ${esc(selected.surname)}</strong></div>
-        <div><span>Age</span><strong>${ageOf(selected)}</strong></div>
-        <div><span>Club</span><strong>${esc(t.name)}</strong></div>
-        <div><span>Position</span><strong>${playerPositionLabel(selected)}</strong></div>
-        <div><span>Nationality</span><strong>${esc(selected.nat || "—")}</strong></div>
-        <div><span>Ability</span><strong>${avg(selected.attrs)}</strong></div>
-        <div><span>Wages</span><strong>${money(st.wage ?? playerWage(selected))}/wk</strong></div>
-        <div><span>Valuation</span><strong>${money(playerValue(selected))}</strong></div>
-        <div><span>Apps (Subs)</span><strong>${st.apps || 0} (${st.subs || 0})</strong></div>
-        <div><span>Gls / Assts</span><strong>${st.goals || 0} / ${st.assists || 0}</strong></div>
-        <div><span>Yellow / Red</span><strong>${st.yellow || 0} / ${st.red || 0}</strong></div>
-        <div><span>Morale</span><strong>${st.morale != null ? st.morale : 70}</strong></div>
-        <div class="wide"><span>Status</span><strong>${st.injuries > 0 ? `Carrying injury for ${st.injuries} week(s)` : st.listed ? "On the transfer list." : "Available for selection."}</strong></div>
-        <div class="wide"><span>Contract Info</span><strong>${esc(st.contract || selected.contract || `£${(st.wage ?? playerWage(selected)).toLocaleString("en-GB")} per week`)}${st.insured ? " · Insured" : ""}</strong></div>
-      </div>` : `<p class="retro-empty">No players in the squad.</p>`;
-    if (state.modal === "cabDetails") {
-      return `<div class="modal-backdrop"><div class="players-file-classic">
-        ${cabinetTabs("filePlayer")}
-        <div class="mfc-head">${esc(t.name)}</div>
-        <div class="pfc-side">${details}
-          <div class="pfc-actions">
-            ${[["contract","New Contract"],["list",st.listed ? "Unlist" : "List"],["insurance",st.insured ? "Uninsure" : "Insurance"],["approach","Approach Player"]].map(([key,label]) =>
-              `<button class="pfc-action-btn" data-action="cabPlayerAction" data-do="${key}">${label}</button>`).join("")}
-          </div>
-        </div>
-        <div class="mfc-footer">
-          <button class="mfc-btn" data-action="playersFileStadium">Stadium</button>
-          <button class="mfc-btn" data-action="playersFileProfile">Manager Profile</button>
-          <button class="mfc-btn" data-action="staff">Club Staff</button>
-          <button class="mfc-btn exit" data-action="openModal" data-modal="filePlayer">Exit</button>
-        </div>
-      </div></div>`;
-    }
     return `<div class="modal-backdrop office-popup">
       <div class="dos-roster">
         ${cabinetTabs("filePlayer")}
@@ -3039,9 +3054,9 @@
           <span class="office-label">Tickets</span>
         </button>
 
-        <button type="button" class="office-spot ob-contracts" data-hover="paper" data-action="openModal" data-modal="fileManager"
-          style="left:243px;top:993px;width:267px;height:96px" aria-label="Contract paper">
-          <span class="office-label">Contract Paper — Manager File</span>
+        <button type="button" class="office-spot ob-contracts" data-hover="paper" data-action="chairAdvertising"
+          style="left:243px;top:993px;width:267px;height:96px" aria-label="Advertising">
+          <span class="office-label">Advertising</span>
         </button>
 
         <button type="button" class="office-spot ob-desk-glass" data-hover="glass" data-action="openModal" data-modal="managerProfile"
@@ -3519,6 +3534,82 @@
     </div></div>`;
   }
 
+
+  function fixtureOpponent() {
+    const {rows}=fixtureDisplayRows(), r=rows[state.fixtureDetailIndex];
+    if (!r || r.pending) return "";
+    const id=r.isHome?r.awayId:r.homeId, game=state.game;
+    const div=careerDivision(id), table=Engine.tableRows(game,div);
+    const index=table.findIndex(row=>row.team.id===id), record=table[index];
+    const division=["Premiership","Division 1","Division 2","Division 3","Conference"][div];
+    const players=matchLineupPlayers(id).concat(matchBenchPlayers(id,3));
+    const schedule=Engine.divisionSchedule(game,div);
+    const form=home=>(schedule?.fixtures||[]).flatMap(f=>f.results||[])
+      .filter(m=>(home?m.homeId:m.awayId)===id).slice(-6).map(m=>{
+        const diff=(m.homeGoals-m.awayGoals)*(home?1:-1);
+        return diff>0?"W":diff<0?"L":"D";
+      }).join(" ");
+    const tactics=(id===game.teamId?game:game.local?.clubs[id])?.tactics || {};
+    const tackling=tactics.tackling || ["Soft","Normal","Hard"][game.teamState?.[id]?.aggression] || "Normal";
+    const cells=items=>items.map(v=>`<span>${esc(String(v??"-"))}</span>`).join("");
+    return `<div class="modal-backdrop office-popup"><div class="opponent-card" role="dialog" aria-label="Opposition">
+      <header class="dos-heading">${esc(r.opposition)}</header>
+      <main><section>No. Player${players.map((p,i)=>`<div><b>${i+1}</b>${esc(p.surname+", "+p.first)}</div>`).join("")}</section>
+      <article><header>${record?division+" Position "+(index+1):"European competition"}</header>
+      <div>${cells(["Pld","W","D","L","F","A","Pts",...["p","w","d","l","gf","ga","pts"].map(k=>record?.[k])])}</div>
+      <p>Form</p><aside><span>Home</span><span>Away</span><span>${form(true)}</span><span>${form(false)}</span></aside></article></main>
+      <summary>Style: ${esc(tactics.mentality||"Balanced")}<span>${esc(tactics.passing||"Passing")}</span><span>${esc(tackling)} Tackling</span>
+      <div>Using Formation: ${esc(tactics.formation||"4 4 2")}</div><div>${tactics.offsideTrap?"Using":"Not Using"} Offside Trap</div></summary>
+      <footer><button data-action="fixtureDetailClose">Exit</button></footer></div></div>`;
+  }
+
+  function sellPlayers() {
+    const g=state.game,squad=Engine.getSquad(g.teamId,30,g).sort((a,b)=>a.id-b.id);
+    const selected=squad.find(p=>p.id===state.transferSellId)||squad[0];
+    if (!selected) return officeMessage("No players available");
+    const id=state.transferSellId=selected.id, stats=g.playerState[id]||{};
+    const labels=["Name","KP","TA","PS","SH","PC","TH","ST","IN","BC","FT","PF","Age","Valuation"];
+    const values=p=>{
+      const a=playerCardAttrs(p),st=g.playerState[p.id]||{};
+      return [p.surname+", "+p.first,...a.slice(0,5),...a.slice(6,10),Math.round(st.condition??a[5]),st.apps?Math.round(st.form||0):0,ageOf(p),st.listPrice||playerValue(p)];
+    };
+    const sort=state.saleSort;
+    if (sort!=null) squad.sort((a,b)=>sort===0?values(a)[0].localeCompare(values(b)[0]):values(b)[sort]-values(a)[sort]);
+    const offers=g.transferOffers.filter(o=>o.playerId===id).length;
+    const showPrice=state.modal==="salePrice";
+    return `<div class="modal-backdrop office-popup"><div class="dos-sale" role="dialog" aria-label="Sell Players">
+      <header class="dos-heading">Sell Players</header>
+      <div class="sale-cols">${labels.map((v,i)=>`<button data-action="saleSort" data-sort="${i}">${v}</button>`).join("")}</div>
+      <section>${squad.map(p=>`<button class="sale-cols transfer-sell-row${p.id===id?" selected":""}${g.playerState[p.id]?.listed?" listed":""}" data-action="transferSellRow" data-player="${p.id}">
+        ${values(p).map((v,i)=>`<span>${esc(i===13?v.toLocaleString("en-GB"):String(v))}</span>`).join("")}</button>`).join("")}</section>
+      <footer><button data-action="saleView">View</button>
+      <button data-action="saleList" ${stats.loan||stats.listed?"disabled":""}>List Player</button>
+      <button data-action="saleUnlist" ${!stats.listed?"disabled":""}>Unlist Player</button>
+      ${offers?`<button data-action="viewSaleOffers" data-player="${id}">Offers (${offers})</button>`:""}
+      <button data-action="closeModal">Exit</button></footer>
+      ${showPrice?`<div class="sale-price" role="dialog" aria-label="Valuation">
+      Input your valuation of<br>${esc(selected.surname)}<br>or use the market value
+      <div><button data-action="saleAdjust" data-dir="-1">◀</button><input id="saleAmount" aria-label="Asking price" type="number" min="1" max="99999999" value="${state.salePrice}"><button data-action="saleAdjust" data-dir="1">▶</button></div>
+      <footer><button data-action="saleCancel">Cancel</button><button data-action="fastSell" title="Sell immediately at a discount">Fast Sell</button><button data-action="saleSet">Set</button></footer></div>`:""}
+    </div></div>`;
+  }
+
+  function approachPanel(p,offer) {
+    const wants=[["Contract","contract",2,1],["Wages","wages",playerWage(p),100],
+      ["Signing Fee","signingFee",playerEvaluation(p).signingFee,1000],
+      ["Club Fee","clubFee",Engine.askingFee(state.game,p,playerValue(p)),10000],
+      ["Number of games","games",0,1],["Extra Fee","extra",0,10000]];
+    const arrow=(key,delta)=>`<button class="dos-arrow" data-action="transferOfferStep" data-key="${key}" data-delta="${delta}">${delta<0?"◀":"▶"}</button>`;
+    return `<div class="modal-backdrop office-popup"><div class="offer-classic dos-approach" role="dialog" aria-label="Player offer">
+      <header><div class="dos-heading">${esc(state.managerName)}</div>Give your offer for - ${esc(p.first+" "+p.surname)}</header>
+      <section>The Player Wants:</section>
+      ${wants.slice(0,4).map(([label,key,value])=>`<div class="ask-line">${label}<span>${Number(offer.counter?.[key]??value).toLocaleString("en-GB")}${key==="contract"?" yrs":""}</span></div>`).join("")}
+      <section>You Offer</section>
+      ${wants.map(([label,key,,delta])=>`<div class="bid-line">${label}<div>${arrow(key,-delta)}<output>${offer[key]}</output>${arrow(key,delta)}</div></div>`).join("")}
+      <footer><button data-action="transferOfferCancel">Cancel</button><button data-action="transferOfferView">View</button>
+      <button data-action="meetTerms" ${offer.counter?"":"disabled"}>${offer.counter?"Meet":"Next"}</button>
+      <button data-action="transferOfferOk">Ok</button></footer></div></div>`;
+  }
 
   function fixturesOverlay() {
     const { t, rows } = fixtureDisplayRows();
@@ -6893,48 +6984,7 @@
           </div>
         </div>`;
     }
-    if (state.modal === "fixtureDetailClassic") {
-      const { t, rows } = fixtureDisplayRows();
-      const r = rows[Number(state.fixtureDetailIndex) || 0] || rows[0];
-      if (!r) return "";
-      const year = 1996 + Math.max(0, (Number(state.game.season) || 1) - 1);
-      const d = new Date(r.date);
-      const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-      const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-      const dateLabel = Number.isNaN(d.getTime()) ? String(r.date || "") : `${wd[d.getUTCDay()]} ${d.getUTCDate()} ${mon[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-      const status = r.score || (r.upcoming ? "Next Fixture" : "Scheduled");
-      const cells = [
-        ["Round", String(r.round)],
-        ["Season", `${year}/${year + 1}`],
-        ["Date", dateLabel],
-        ["Venue", r.venue || (r.isHome ? "Home" : "Away")],
-        ["Competition", r.competition],
-        ["Result / Status", status]
-      ];
-      return `
-        <div class="modal-backdrop">
-          <div class="fixture-detail-classic">
-            <div class="fd-head">${mfont("Fixture Detail", "#ffd76a", "titlefnt", { scale: 1.45, tracking: 1.1, highlight: "#fff7e4", shadow: "#4a1200" })}</div>
-            <div class="fd-fixture">
-              ${r.homeId != null ? `<button type="button" class="fd-team-link" data-action="fixtureDetailTeamProfile" data-team="${r.homeId}" title="Open manager profile">${mfont(r.home, "#fff7e4", "newfont8", { scale: 1.18, tracking: 0.26 })}</button>` : mfont(r.home, "#fff7e4", "newfont8", { scale: 1.18, tracking: 0.26 })}
-              <span>${mfont("v", "#ffd76a", "newfont8", { scale: 1.18, tracking: 0.26 })}</span>
-              ${r.awayId != null ? `<button type="button" class="fd-team-link" data-action="fixtureDetailTeamProfile" data-team="${r.awayId}" title="Open manager profile">${mfont(r.away, "#fff7e4", "newfont8", { scale: 1.18, tracking: 0.26 })}</button>` : mfont(r.away, "#fff7e4", "newfont8", { scale: 1.18, tracking: 0.26 })}
-            </div>
-            <div class="fd-meta">${mfont(`${t.name} · ${r.isHome ? "Home" : "Away"} · ${r.date}`, "#d7c99b", "newfont8", { scale: 0.98, tracking: 0.16 })}</div>
-            <div class="fd-grid">
-              ${cells.map(([k, v]) => `<div class="fd-cell">
-                <span class="fd-label">${mfont(k, "#ffd76a", "newfont8", { scale: 1.02, tracking: 0.18 })}</span>
-                <strong>${mfont(v, "#fff7e4", "newfont8", { scale: 1.06, tracking: 0.18 })}</strong>
-              </div>`).join("")}
-            </div>
-            <div class="fd-note readable-note">Fixture detail from the season schedule. Select OK to return to the fixture list.</div>
-            <div class="fd-footer">
-              <button type="button" class="fd-btn" data-action="fixtureDetailStadium">${mfont("Stadium", "#fff7e4", "newfont8", { scale: 1.08, tracking: 0.28 })}</button>
-              <button type="button" class="fd-btn" data-action="fixtureDetailClose">${mfont("OK", "#fff7e4", "newfont8", { scale: 1.08, tracking: 0.28 })}</button>
-            </div>
-          </div>
-        </div>`;
-    }
+    if (state.modal==="fixtureDetailClassic") return fixtureOpponent();
     if (state.modal === "accountEntryClassic") {
       const period = state.accountsPeriod === "season" ? "season" : "week";
       const ledger = Engine.getAccountsLedger(state.game, period);
@@ -7682,7 +7732,7 @@
     if (state.modal === "fileManager") {
       return cabinetManagerView();
     }
-    if (state.modal === "filePlayer" || state.modal === "cabDetails") {
+    if (state.modal === "filePlayer") {
       return cabinetPlayersView();
     }
     if (state.modal === "fileMisc") {
@@ -7844,76 +7894,7 @@
           </div>
         </div>`;
     }
-    if (state.modal === "transferSellClassic") {
-      const t = currentTeam();
-      const game = state.game;
-      const squad = Engine.getSquad(t.id, 30, game);
-      const states = game.playerState || {};
-      const selectedId = squad.some((p) => Number(p.id) === Number(state.transferSellId))
-        ? Number(state.transferSellId) : (squad[0] ? Number(squad[0].id) : 0);
-      const sel = squad.find((p) => Number(p.id) === selectedId) || null;
-      const st = sel ? (states[sel.id] || {}) : {};
-      const nameOf = (p) => `${p.first || ""} ${p.surname || ""}`.trim();
-      const statusOf = (p) => {
-        const ps = states[p.id] || {};
-        if (ps.listed) return "Listed";
-        if (Number(ps.injuries) > 0) return "Injured";
-        return "Available";
-      };
-      const offerCount = game.transferOffers.filter(o=>o.playerId===selectedId).length;
-      const listedCount = squad.filter((p) => (states[p.id] || {}).listed).length;
-      return `
-        <div class="modal-backdrop">
-          <div class="transfer-sell-classic">
-            <div class="transfer-sell-head">
-              <span>${mfont(`Sell Player — ${t.name}`, "#ffd76a", "titlefnt", { scale: 1.35, tracking: 1.15, highlight: "#fff7e4", shadow: "#4a1200" })}</span>
-              <span class="transfer-sell-note">${mfont(`${squad.length} players · ${listedCount} listed`, "#fff7e4", "newfont8", { scale: 0.98, tracking: 0.2 })}</span>
-            </div>
-            <div class="transfer-sell-body">
-              <div class="transfer-sell-list">
-                <div class="transfer-sell-columns">
-                  <span>No</span><span>Player</span><span>Pos</span><span>Age</span><span>Rating</span><span>Value</span><span>Status</span>
-                </div>
-                <div class="transfer-sell-rows">
-                  ${squad.map((p, i) => {
-                    const ps = states[p.id] || {};
-                    const status = statusOf(p);
-                    return `<button type="button" class="transfer-sell-row${Number(p.id) === selectedId ? " selected" : ""}${ps.listed ? " listed" : ""}" data-action="transferSellRow" data-player="${p.id}">
-                      <span>${i + 1}</span>
-                      <span class="tsr-name">${esc(nameOf(p))}</span>
-                      <span>${esc(playerFilterPos(p))}</span>
-                      <span>${ageOf(p)}</span>
-                      <span>${avg(p.attrs)}</span>
-                      <span>${money(playerValue(p))}</span>
-                      <span class="tsr-status">${esc(status)}</span>
-                    </button>`;
-                  }).join("")}
-                </div>
-              </div>
-              <div class="transfer-sell-side">
-                <div class="transfer-sell-section">${mfont("Selected Player", "#ffd76a", "newfont8", { scale: 1.15, tracking: 0.28 })}</div>
-                ${sel ? `<div class="transfer-sell-player">${esc(nameOf(sel))}</div>
-                <div class="transfer-sell-summary">
-                  ${[
-                    ["Position", playerFilterPos(sel)],
-                    ["Age", ageOf(sel)],
-                    ["Ability", avg(sel.attrs)],
-                    ["Valuation", money(playerValue(sel))],
-                    ["Wages", `${money(playerWage(sel))} / week`],
-                    ["Status", st.listed ? "On transfer list" : "Not listed"]
-                  ].map(([k, v]) => `<div class="transfer-sell-summary-row"><span>${mfont(k, "#fff7e4", "newfont8", { scale: 1.0, tracking: 0.18 })}</span><strong>${mfont(String(v), "#fff7e4", "newfont8", { scale: 1.0, tracking: 0.16 })}</strong></div>`).join("")}
-                </div>
-                <div class="transfer-sell-hint">${mfont(st.listed ? "Check the fax machine for offers. Only accepting an offer completes the sale." : "Place this player on the transfer list so other clubs can make an offer.", "#d7c99b", "newfont8", { scale: 0.96, tracking: 0.14 })}</div>` : `<div class="transfer-sell-hint">No players in the squad.</div>`}
-              </div>
-            </div>
-            <div class="transfer-sell-footer">
-              <button type="button" class="transfer-sell-btn confirm" data-action="transferSellToggle">${mfont(st.listed ? "Remove From List" : "List Player", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.26 })}</button>
-              ${offerCount ? `<button type="button" class="transfer-sell-btn" data-action="viewSaleOffers" data-player="${selectedId}">${mfont("Offers ("+offerCount+")", "#fff7e4", "newfont8")}</button>` : ""}
-              <button type="button" class="transfer-sell-btn exit" data-action="closeModal">${mfont("Close", "#fff7e4", "newfont8", { scale: 1.05, tracking: 0.26 })}</button>
-            </div>
-          </div>
-        </div>`;
-    }
+    if (["transferSellClassic","salePrice"].includes(state.modal)) return sellPlayers();
     if (state.modal === "teamSortClassic") {
       const t = currentTeam();
       const modes = [
@@ -8467,61 +8448,15 @@
           </div>
         </div>`;
     }
-    if (state.modal === "transferOffer") {
-      const offer = state.transferOffer || {};
-      const p = findPlayerAny(Number(offer.playerId ?? state.transferSelected));
-      if (!p) {
-        return `<div class="modal-backdrop offer-backdrop"><div class="offer-classic"><div class="offer-head">Give your offer</div><div class="offer-body">No player selected.</div><div class="offer-footer"><button type="button" class="offer-btn" data-action="transferOfferCancel">Cancel</button></div></div></div>`;
-      }
-      const club = Engine.teamById(p.club);
-      const clubFee = Math.max(0, Number(offer.clubFee) || 0);
-      const wages = Math.max(0, Number(offer.wages) || 0);
-      const signingFee = Math.max(0, Number(offer.signingFee) || 0);
-      const contract = Math.max(1, Number(offer.contract) || 1);
-      const games = Math.max(0, Number(offer.games) || 0);
-      const extra = Math.max(0, Number(offer.extra) || 0);
-      const offerRow = (label, key, value, delta, fmt = (v) => String(v)) => `
-        <div class="offer-row">
-          <span class="offer-row-label">${mfont(label, "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span>
-          <button type="button" class="offer-arrow" data-action="transferOfferStep" data-key="${key}" data-delta="-${delta}">◀</button>
-          <span class="offer-value">${mfont(fmt(value), "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span>
-          <button type="button" class="offer-arrow" data-action="transferOfferStep" data-key="${key}" data-delta="${delta}">▶</button>
-        </div>`;
-      return `
-        <div class="modal-backdrop offer-backdrop">
-          <div class="offer-classic">
-            <div class="offer-head">
-              <span class="offer-badge">${mfont("G", "#2a1800", "newfont8", { scale: 1.25, tracking: 0.2 })}</span>
-              <span class="offer-title">${mfont(`Give your offer for - ${p.first} ${p.surname}`, "#ffd76a", "titlefnt", { scale: 1.45, tracking: 1.2, highlight: "#fff7e4", shadow: "#4a1200" })}</span>
-            </div>
-            <div class="offer-subhead">${mfont("The Player Wants", "#ffd76a", "newfont8", { scale: 1.35, tracking: 0.4 })}</div>
-            <div class="offer-wants">
-              <div class="offer-want-row"><span>${mfont("Contract", "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span><strong>${mfont("2 yrs", "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</strong></div>
-              <div class="offer-want-row"><span>${mfont("Wages", "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span><strong>${mfont(String(playerWage(p)), "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</strong></div>
-              <div class="offer-want-row"><span>${mfont("Signing Fee", "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span><strong>${mfont(String(playerEvaluation(p).signingFee), "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</strong></div>
-              <div class="offer-want-row"><span>${mfont("Club Fee", "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</span><strong>${mfont(String(playerValue(p)), "#fff7e4", "newfont8", { scale: 1.2, tracking: 0.3 })}</strong></div>
-            </div>
-            <div class="offer-subhead">${mfont("You Offer", "#ffd76a", "newfont8", { scale: 1.35, tracking: 0.4 })}</div>
-            <div class="offer-offer">
-              ${offerRow("Contract", "contract", contract, 1)}
-              ${offerRow("Wages", "wages", wages, 100)}
-              ${offerRow("Signing Fee", "signingFee", signingFee, 10000)}
-              ${offerRow("Club Fee", "clubFee", clubFee, 100000)}
-              ${offerRow("Number of games", "games", games, 1)}
-              ${offerRow("Extra Fee", "extra", extra, 50000)}
-            </div>
-            <div class="offer-footer">
-              <button type="button" class="offer-btn" data-action="transferOfferCancel">${mfont("Cancel", "#fff7e4", "newfont8", { scale: 1.35, tracking: 0.4 })}</button>
-              <button type="button" class="offer-btn" data-action="transferOfferView">${mfont("View", "#fff7e4", "newfont8", { scale: 1.35, tracking: 0.4 })}</button>
-              <button type="button" class="offer-btn ${offer.counter ? "ok" : "disabled"}" data-action="meetTerms" ${offer.counter ? "" : "disabled"}>${mfont(offer.counter ? "Meet" : "Next", offer.counter ? "#fff7e4" : "#607080", "newfont8", { scale: 1.35, tracking: 0.4 })}</button>
-              <button type="button" class="offer-btn ok" data-action="transferOfferOk">${mfont("Ok", "#fff7e4", "newfont8", { scale: 1.35, tracking: 0.4 })}</button>
-            </div>
-          </div>
-        </div>`;
+    if (state.modal==="transferOffer") {
+      const offer=state.transferOffer;
+      const p=findPlayerAny(offer?.playerId);
+      return p ? approachPanel(p,offer) : officeMessage("Player unavailable");
     }
-    if (state.modal === "playerDetailClassic") {
+    if (state.modal === "playerDetailClassic" || state.modal==="cabDetails") {
+      const cabinet=state.modal==="cabDetails";
       const allPlayers = (DATA.players || []).concat((state.game && state.game.newPlayers) || []);
-      const p = allPlayers.find((x) => Number(x.id) === Number(state.playerDetailId ?? state.transferSelected));
+      const p = cabinet ? cabinetPlayerData().selected : allPlayers.find((x) => Number(x.id) === Number(state.playerDetailId ?? state.transferSelected));
       if (!p) {
         return `<div class="modal-backdrop"><div class="player-detail-classic"><div class="pdc-title">Player Detail</div><div class="pdc-body">No player selected.</div><div class="pdc-footer"><button type="button" class="pdc-btn" data-action="closeModal">Exit</button></div></div></div>`;
       }
@@ -8531,27 +8466,35 @@
       const pos = playerFilterPos(p);
       const statsRows = [
         ["Keeping", attrs[0]], ["Tackling", attrs[1]], ["Passing", attrs[2]], ["Shooting", attrs[3]],
-        ["Pace", attrs[4]], ["Throwing", attrs[5]], ["Inspiration", attrs[7]], ["Ball Control", attrs[8]],
-        ["Stamina", attrs[6]], ["Fitness", attrs[9]], ["Age", ageOf(p)], ...(p.character?[["Character",p.character]]:[])
+        ["Pace", attrs[4]], ["Throwing", attrs[6]], ["Inspiration", attrs[8]], ["Ball Control", attrs[9]],
+        ["Stamina", attrs[7]], ["Fitness", Math.round(state.game.playerState[p.id]?.condition??attrs[5])], ["Age", ageOf(p)], ...(p.character?[["Character",p.character]]:[])
       ];
       const pstat = (state.game.playerState && state.game.playerState[p.id]) || {};
       const apps = Number(pstat.apps) || 0;
       const goals = Number(pstat.goals) || 0;
       const fromBid=state.playerDetailReturnModal==="faxViewer";
-      if (fromBid || (!ownPlayer && ["transfers","scouts","tv"].includes(state.screen))) {
+      const selling=state.playerDetailReturnModal==="transferSellClassic";
+      if (cabinet || selling || fromBid || (!ownPlayer && ["transfers","scouts","tv"].includes(state.screen))) {
         const waiting=state.screen==="scouts" && !state.scoutReports?.[state.scoutSelected]?.observations?.length;
-        const info=[["Wages",pstat.wage?money(pstat.wage):"----"],["Contract",pstat.contractWeeks!=null?pstat.contractWeeks+" weeks":"----"],
+        const info=[["Wages",pstat.wage||cabinet||selling?money(pstat.wage??playerWage(p)):"----"],["Contract",pstat.contractWeeks!=null?pstat.contractWeeks+" weeks":"----"],
           ["Value",playerValue(p).toLocaleString("en-GB")],["Joined Club",pstat.joined||"----"],["Insured",pstat.insured?"Yes":"----"]];
         const lines=items=>items.map(([name,value])=>`<div><span>${name}</span><span>${esc(value??"--")}</span></div>`).join("");
         const stats=items=>items.map(value=>`<span>${esc(value)}</span>`).join("");
-        return `<div class="modal-backdrop office-popup"><div class="player-detail-classic dos-view">
+        const squad=cabinetPlayerData().squad;
+        const number=squad.findIndex(x=>x.id===p.id)+1;
+        const ownButtons=[["contract","New Contract"],["insurance",pstat.insured?"Uninsure":"Insurance"],["list",pstat.listed?"Unlist":"Transfer List"]]
+          .map(([key,label])=>`<button data-action="${cabinet?"cabPlayerAction":"playerDetailAction"}" data-do="${key}">${label}</button>`).join("");
+        return `${cabinet?cabinetPlayersView():""}<div class="modal-backdrop office-popup"><div class="player-detail-classic dos-view">
           <header><div class="dos-heading">${esc(p.first)} ${esc(p.surname)}</div>
-          ${esc(club?.name||"Europe")} (${state.screen==="transfers"?"Listed":pos}) &nbsp; Nationality - ${esc(p.nationality||p.nat||"----")}</header>
+          ${cabinet||selling?"No. "+number:esc(club?.name||"Europe")+" ("+(state.screen==="transfers"?"Listed":pos)+")"} &nbsp; Nationality - ${esc(p.nationality||p.nat||"----")}</header>
           <main><section><div class="stat-title">Personal Stats</div>${lines(statsRows)}
             <div class="stat-title">Contract Info</div>${lines(info)}</section>
             <article><div>${stats(["Total","Apps (Subs)","Gls","Assts","MOM","Perf","Yellow","Red"])}</div>
-            <div>${stats(["This Season",apps||"--",goals||"--",pstat.assists??"--",pstat.mom??"--",apps?pstat.form??"--":"--",pstat.yellow??"--",pstat.red??"--"])}</div></article></main>
-          <footer>${fromBid?"":`<button data-action="transferApproach" ${waiting?"disabled":""}>Approach Player</button>`}<button data-action="closeModal">Exit</button></footer>
+            <div>${stats(["This Season",apps||"--",goals||"--",pstat.assists??"--",pstat.mom??"--",apps?pstat.form??"--":"--",pstat.yellow??"--",pstat.red??"--"])}</div>
+            ${cabinet||selling?`<section class="player-notes">Morale: ${(pstat.morale??70)>=65?"Pleased":"Unsettled"}<br>
+              Status: ${pstat.injuredWeeks?"Injured":pstat.loan?"On loan":pstat.listed?"Transfer listed":"Available for selection"}<br>
+              Description: ${esc(playerPositionLabel(p))} · ${esc(p.character||"Ability "+avg(p.attrs))}</section>`:""}</article></main>
+          <footer>${cabinet||selling?ownButtons:fromBid?"":`<button data-action="transferApproach" ${waiting?"disabled":""}>Approach Player</button>`}<button data-action="${cabinet?"cabBack":"closeModal"}">Exit</button></footer>
           </div></div>`;
       }
       return `
@@ -9647,6 +9590,8 @@
     overlay.querySelectorAll(".board-row,.board-room aside").forEach(root=>window.USM2Fonts?.classicLabels(root,"newfont8",1));
     overlay.querySelectorAll(".serra h1,.serra-index section,.serra header,.serra footer,.serra-list").forEach(root =>
       window.USM2Fonts?.classicLabels(root, root.matches("section") ? "bigfont" : root.matches("h1")?"newfont8":"newfont",root.matches("h1")?1:root.matches("section")?3:2));
+    overlay.querySelectorAll(".dos-sale > *, .opponent-card > *, .dos-approach").forEach(root=>
+      window.USM2Fonts?.classicLabels(root,root.matches(".dos-sale section,.opponent-card main")?"newfont8":"newfont",1));
     overlay.querySelectorAll(".dos-bet,.staff-terms").forEach(root=>window.USM2Fonts?.classicLabels(root,"newfont",1));
     overlay.querySelectorAll(".bench-staff > *, .dos-view > *").forEach(root =>
       window.USM2Fonts?.classicLabels(root, root.tagName==="FOOTER" ? "newfont" : "newfont8",1));
@@ -9729,7 +9674,8 @@
       const left = 24 + i * 78;
       return `<button type="button" class="hotspot" data-tool="${i}" aria-label="${esc(tool.label)}" style="--cell-end:${left / 3 + 26}px;left:${left}px;top:51px;width:78px;height:78px"><span class="dos-tip" aria-hidden="true">${esc(tool.label)}</span></button>`;
     }).join("");
-    toolbar.querySelector('[data-tool="5"]').setAttribute("aria-disabled",String(!officeFaxes().length));
+    const availability=[officeFaxes().length,officeNotices().length,newspaperStories().length];
+    availability.forEach((n,i)=>toolbar.querySelector('[data-tool="'+(i+5)+'"]').setAttribute("aria-disabled",String(!n)));
     window.USM2Fonts?.classicLabels(toolbar, "newfont8", 1);
   }
 
@@ -9840,6 +9786,7 @@
     if (state.modal==="teamTraining" && state.teamTrainingPrompt) {
       overlay.querySelector('[data-action=teamTrainingPromptNo]').click();return;
     }
+    if (state.modal==="salePrice") {state.modal="transferSellClassic";renderOverlay();return;}
     if (state.modal === "fileClub" && ["graph","history","teams"].includes(state.cabinetView)) {
       state.cabinetView = "records";
       renderOverlay();
@@ -11643,7 +11590,7 @@
         showToast(`You cannot build any more ${def.id === "carParks" ? "car parks" : def.name.toLowerCase()}`);
         return;
       }
-      if ((state.game.finances.balance || 0) < def.cost) {
+      if ((state.game.finances.balance || 0) < (def.id==="road"?def.perTile:def.cost)) {
         showToast(def.id === "road" ? "You cannot afford to lay a road" : "You cannot afford this building");
         return;
       }
@@ -11675,7 +11622,7 @@
       state.groundTemplateInfo = null;
       state.groundPlot = null;
       renderOverlay();
-      showToast(`${def.name} selected — click a free patch of grass to place it`);
+      if (facId!=="road") showToast(`${def.name} selected — click a free patch of grass to place it`);
       return;
     }
     if (action === "groundPanel") {
@@ -12372,6 +12319,7 @@
       renderOverlay();
       return;
     }
+    if (action==="cabBack") {state.modal="filePlayer";renderOverlay();return;}
     if (action === "cabSelectPlayer") {
       state.modal = "cabDetails";
       state.cabinetPlayerId = Number(el.dataset.player);
@@ -12683,6 +12631,7 @@
       renderOverlay();
       return;
     }
+    if (action==="chairAdvertising") {setScreen("advertising");return;}
     if (action === "openModal") {
       stopOfficeEffects();
       const nextModal = el.dataset.modal || null;
@@ -13426,7 +13375,6 @@
     }
     if (action === "transferStatsToggle") {
       state.transferStats = !state.transferStats;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13434,7 +13382,6 @@
       const modes = ["value", "name", "age", "rating"];
       state.transferSort = modes[(modes.indexOf(state.transferSort || "value") + 1) % modes.length];
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       showToast("Transfer list sorted by " + state.transferSort);
       return;
@@ -13442,7 +13389,6 @@
     if (action === "openTransferFilter") {
       if (!state.transferFilter) state.transferFilter = defaultTransferFilter();
       state.modal = "transferFilter";
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13450,7 +13396,6 @@
       if (!state.transferFilter) state.transferFilter = defaultTransferFilter();
       state.transferFilter.sortBy = el.dataset.value || "Value";
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13459,7 +13404,6 @@
       const v = el.dataset.value || "domestic";
       state.transferFilter.location = state.transferFilter.location === v ? "all" : v;
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13468,7 +13412,6 @@
       const v = el.dataset.value || "GK";
       state.transferFilter.pos = state.transferFilter.pos === v ? "all" : v;
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13487,14 +13430,12 @@
         f[key] = Math.max(0, Math.min(20000000, Number(f[key] || 0) + delta));
       }
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
     if (action === "transferFilterReset") {
       state.transferFilter = defaultTransferFilter();
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       showToast("Transfer filters reset");
       return;
@@ -13502,14 +13443,12 @@
     if (action === "transferFilterOk") {
       state.modal = null;
       state.transferScroll = 0;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
     if (action === "transferScroll") {
       const dir = Number(el.dataset.dir) < 0 ? -1 : 1;
       state.transferScroll = Math.max(0, state.transferScroll + dir);
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13578,7 +13517,6 @@
           extra: 0
         };
         state.modal = "transferOffer";
-        playSfx("TURN.WAV");
         renderOverlay();
       }
       return;
@@ -13608,7 +13546,6 @@
       const [lo, hi] = limits[key];
       delete offer.counter;
       offer[key] = Math.max(lo, Math.min(hi, (Number(offer[key]) || 0) + delta));
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13617,7 +13554,6 @@
       state.transferOfferReturnModal = null;
       state.modal = returnModal;
       state.transferOffer = null;
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13626,7 +13562,6 @@
       state.playerDetailId = Number(offer.playerId ?? state.transferSelected);
       state.playerDetailReturnModal = "transferOffer";
       state.modal = "playerDetailClassic";
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13650,12 +13585,50 @@
       }
       return;
     }
+    if (action==="saleCancel") {
+      state.modal="transferSellClassic";renderOverlay();return;
+    }
+    if (action==="saleAdjust") {
+      const field=overlay.querySelector("#saleAmount");
+      const step=10**Math.max(0,String(playerValue(findPlayerAny(state.transferSellId))).length-1);
+      state.salePrice=Math.max(1,Math.min(99999999,Number(field.value)+step*Number(el.dataset.dir)));
+      field.value=state.salePrice;return;
+    }
+    if (action==="saleSort") {
+      state.saleSort=Number(el.dataset.sort);renderOverlay();return;
+    }
+    if (action==="saleView") {
+      state.playerDetailId=state.transferSellId;
+      state.playerDetailReturnModal="transferSellClassic";
+      state.modal="playerDetailClassic";renderOverlay();return;
+    }
+    if (action==="saleList") {
+      state.salePrice=playerValue(findPlayerAny(state.transferSellId));
+      state.modal="salePrice";renderOverlay();return;
+    }
+    if (action==="saleSet" || action==="saleUnlist" || action==="fastSell") {
+      const id=state.transferSellId,g=state.game;
+      if (action==="fastSell") {
+        const result=Engine.fastSell(g,id);
+        if (!result.ok) {showToast(result.error);return;}
+        showToast(result.message);
+      } else {
+        const list=action==="saleSet";
+        const price=list ? Number(overlay.querySelector("#saleAmount").value) : null;
+        if (list && (!Number.isSafeInteger(price)||price<1||price>99999999)) {
+          showToast("Enter a valuation from £1 to £99,999,999");return;
+        }
+        if (!Engine.setTransferListed(g,id,list,price)) {showToast("Player unavailable");return;}
+      }
+      state.modal="transferSellClassic";
+      renderToolbar();renderOverlay();return;
+    }
     if (action === "transferSell") {
-      const squad = Engine.getSquad(currentTeam().id, 30, state.game);
+      state.saleSort=null;
+      const squad = Engine.getSquad(currentTeam().id, 30, state.game).sort((a,b)=>a.id-b.id);
       const selectedId = Number(state.transferSelected || 0);
       state.transferSellId = squad.some((p) => Number(p.id) === selectedId) ? selectedId : (squad[0] ? squad[0].id : 0);
       state.modal = "transferSellClassic";
-      playSfx("TURN.WAV");
       renderOverlay();
       return;
     }
@@ -13663,24 +13636,6 @@
       state.transferSellId = Number(el.dataset.player) || 0;
 
       renderOverlay();
-      return;
-    }
-    if (action === "transferSellToggle") {
-      const squad = Engine.getSquad(currentTeam().id, 30, state.game);
-      const p = squad.find((x) => Number(x.id) === Number(state.transferSellId));
-      if (!p) {
-        showToast("Select a player first");
-        return;
-      }
-      if (!state.game.playerState) state.game.playerState = {};
-      if (!state.game.playerState[p.id]) state.game.playerState[p.id] = {};
-      const st = state.game.playerState[p.id];
-      if (st.loan) { showToast("Player on loan"); return; }
-      if (!Engine.setTransferListed(state.game,p.id,!st.listed)) { showToast("Player unavailable"); return; }
-      playSfx("TURN.WAV");
-      renderToolbar();
-      renderOverlay();
-      showToast(st.listed ? `${p.first} ${p.surname} placed on the transfer list` : `${p.first} ${p.surname} removed from the transfer list`);
       return;
     }
     if (action === "ttCycleRole") {
@@ -14466,7 +14421,7 @@
     const btn = ev.target.closest("button[data-tool]");
     if (!btn) return;
     const tool = TOOLS[Number(btn.dataset.tool)];
-    if (!tool) return;
+    if (!tool || btn.getAttribute("aria-disabled")==="true") return;
     if (tool.modal==="faxViewer" && (!officeFaxes().length || state.modal==="faxViewer")) return;
     if (tool.action!=="exitScreen") finishFax();
     if (tool.action === "playMatch") {
@@ -14534,6 +14489,10 @@
   window.addEventListener("resize", fitStage);
   document.addEventListener("fullscreenchange", fitStage);
   document.addEventListener("keydown", (ev) => {
+    if (ev.target.id==="saleAmount" && ev.key!=="Escape") {
+      if (ev.key==="Enter") overlay.querySelector('[data-action="saleSet"]')?.click();
+      return;
+    }
     if (state.screen === "start" && !state.modal && ev.target.id === "managerNameInput") {
       if (ev.key === "Enter" && !ev.isComposing) {
         ev.preventDefault();

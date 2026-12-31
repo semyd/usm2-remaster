@@ -76,3 +76,69 @@ body:has(.gate-desk,.ticket-summary-classic) .chair-quote {visibility:hidden}
 .ticket-summary-classic .tsc-footer {gap:12px}
 .ticket-summary-classic .tsc-footer .tsc-btn {width:32%;font:bold 30px Arial,sans-serif;color:white;height:54px}
 .ticket-summary-classic .tsc-note {font:28px Arial,sans-serif;white-space:normal}
+
+.room-chair .chair-quote {z-index:5;pointer-events:none;background:#000e}
+#toolbar .hotspot:is([data-tool="6"],[data-tool="7"])[aria-disabled=true]::before {content:"";position:absolute;inset:0;background:#0008;pointer-events:none}
+#toolbar .hotspot[aria-disabled=true]:hover {filter:brightness(.7);box-shadow:none}
+body:has(.dos-sale,.dos-approach,.dos-view) .transfer-classic,
+body:has(.opponent-card) .season-list {visibility:hidden}
+body:has(.dos-sale,.dos-approach,.dos-view,.opponent-card,.placing) #toolbar .hotspot {background-color:#0008}
+.dos-sale,.opponent-card,.offer-classic.dos-approach {
+  zoom:3;position:absolute;display:block;color:white;text-align:center;overflow:hidden;
+  background:#000b;border:1px solid gold;box-shadow:5px 5px #000;font:12px/14px Arial,sans-serif;
+}
+:is(.dos-sale,.opponent-card,.dos-approach) button {background:none;border:0;padding:0;box-shadow:none;color:white;font:inherit;cursor:pointer}
+:is(.dos-sale,.opponent-card,.dos-approach) header {height:26px;background:#b00;border-bottom:1px solid gold;line-height:24px}
+:is(.dos-sale,.opponent-card,.dos-approach) footer {height:34px;background:linear-gradient(110deg,#0047ac,#0088c5,#06499a);border-top:1px solid gold;display:flex;align-items:center;justify-content:space-between;padding:0 12px}
+:is(.dos-sale,.opponent-card,.dos-approach) footer button {width:102px;height:22px;border:1px solid white;box-shadow:inset -2px -2px #002d68;background:#1577c8}
+:is(.dos-sale,.opponent-card,.dos-approach) button:hover:enabled {filter:brightness(1.3);outline:1px dotted gold}
+:is(.dos-sale,.opponent-card,.dos-approach) button:disabled {filter:brightness(.47);cursor:default}
+.offer-classic.dos-approach {left:139px;top:65px;width:363px;height:351px}
+.dos-approach header {height:46px;line-height:17px}
+.dos-approach .dos-heading {height:23px;background:none;box-shadow:none}
+.dos-approach section,.opponent-card summary {height:23px;line-height:21px;text-align:left;background:#c90;border-block:1px solid gold;padding-left:20px}
+.dos-approach section .dos-bitmap {filter:brightness(0)}
+.dos-approach .ask-line,.dos-approach .bid-line {height:16px;display:flex;align-items:center;justify-content:space-between;padding:0 38px 0 40px}
+.dos-approach .ask-line:nth-child(6) {margin-bottom:5px}
+.dos-approach .bid-line {height:25px;padding-right:42px}
+.dos-approach .bid-line:nth-child(12) {border-top:1px solid gold;margin-top:1px}
+.dos-approach .bid-line div,.sale-price>div {display:flex;align-items:center;justify-content:center}
+.dos-approach output,.sale-price input {width:104px;height:16px;line-height:13px;border:1px solid #ccc;text-align:right;padding-right:2px;background:#000c;color:white}
+.dos-approach .bid-line:nth-child(8) output {width:29px}
+.dos-approach .bid-line:nth-child(9) output,.dos-approach .bid-line:nth-child(12) output {width:59px}
+.dos-approach .bid-line:nth-child(10) output {width:89px}
+.dos-approach .dos-arrow,.sale-price>div button {width:16px;height:15px;line-height:13px;background:linear-gradient(#999,#444);color:yellow;box-shadow:inset 1px 1px #fff,inset -1px -1px #222}
+.dos-approach footer {margin-top:5px}
+.dos-approach footer button {width:77px}
+.dos-sale {top:55px;left:19px;width:603px;height:401px}
+.dos-sale .sale-cols {display:grid;grid-template-columns:169px repeat(12,24px) 1fr;width:100%;align-items:center;gap:0;min-height:0}
+.dos-sale>div.sale-cols {height:25px;background:#e00;border-bottom:1px solid gold}
+.dos-sale .sale-cols button:not(:first-child,:last-child) {height:21px;border:1px solid white;margin:1px}
+.dos-sale>section {height:315px;overflow:auto;scrollbar-width:thin;background:linear-gradient(90deg,transparent 168px,gold 168px 169px,transparent 169px 458px,gold 458px 459px,transparent 459px)}
+.dos-sale .transfer-sell-row {height:11px;line-height:10px;font-size:10px}
+.dos-sale .transfer-sell-row.selected {background:#794100;box-shadow:none}
+.dos-sale .transfer-sell-row.listed>span {filter:sepia(1) saturate(25)}
+.dos-sale .sale-cols>:first-child {text-align:left;padding-left:14px}
+.dos-sale .transfer-sell-row>span:last-child {text-align:right;padding-right:20px}
+.dos-sale>footer {padding:0 24px}
+.dos-sale:has(.sale-price)>:not(.sale-price) {pointer-events:none}
+.sale-price {position:absolute;left:149px;top:133px;width:302px;border:1px solid gold;box-shadow:5px 5px black;background:#000d;line-height:16px;padding-top:3px}
+.sale-price>div {height:28px}
+.sale-price input {appearance:textfield;font:12px monospace}
+.sale-price footer button {width:82px}
+.opponent-card {top:59px;left:119px;width:403px;height:328px}
+.opponent-card main {display:grid;grid-template-columns:161px 1fr;height:220px}
+.opponent-card section {border-right:1px solid gold;text-align:left;overflow:hidden;white-space:nowrap;padding:3px 7px;line-height:14px}
+.opponent-card section b {display:inline-block;width:22px;text-align:center}
+.opponent-card article header {background:red;height:30px;text-align:left;padding-left:8px}
+.opponent-card article>div {display:grid;grid-template-columns:repeat(7,1fr);height:50px;border-bottom:1px solid gold;align-items:center}
+.opponent-card article p {margin:6px 0 0}
+.opponent-card article aside {display:grid;grid-template-columns:1fr 1fr;height:44px;border-bottom:1px solid gold}
+.opponent-card summary {height:47px;display:grid;grid-template-columns:1fr 1fr 1.4fr}
+.opponent-card summary>div:first-of-type {grid-column:span 2}
+.opponent-card footer {justify-content:end;padding-right:20px}
+.opponent-card footer button {width:82px}
+.dos-view article .player-notes {margin-top:88px;border-block:1px solid gold;border-right:0;text-align:left;padding:8px 18px;line-height:18px}
+body:has(.dos-view) .dos-roster {pointer-events:none;background:transparent}
+body:has(.dos-view) .dos-roster > :not(.mfc-tabs) {visibility:hidden}
+@media (pointer:coarse) {.placing .place-cancel[hidden] {display:block}}

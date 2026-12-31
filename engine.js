@@ -2423,7 +2423,19 @@
 
   // Building codes represent vertical strips. Align their baselines
   // with the rows of the original stadium maps regardless of file order.
+  // Project the pointer onto the two diagonal axes. The cursor tip sits
+  // below the centre of the road, as in the 640 x 480 placement screen.
+  function roadAnchor(x,y) {
+    const dy=2*(Math.floor(y)-46);
+    const right=Math.floor((dy+Math.floor(x)+7)/16);
+    const left=Math.floor((dy-Math.floor(x)+6)/16);
+    return {row:left+right-1,col:Math.floor((right-left)/2)};
+  }
+
   function facilityShape(typeId,rotation,row=0) {
+    // The logical 2 x 2 road occupies three staggered map rows.
+    if (typeId===9) return {w:2,h:3,grid:row&1 ?
+      [79,255,79,79,79,255] : [255,79,79,79,255,79]};
     const base=GROUND_FACILITY_SHAPES[typeId];
     if (!base) return null;
     const tiles=base.grid.filter(v=>v!==255).sort((a,b)=>a-b);
@@ -2795,10 +2807,11 @@
       if (!type) continue;
       for (const c of facilityFootprint(type,b.row,b.col)) occupied.add(c.row*GROUND_MAP_COLS+c.col);
     }
+    if (def.id==="road" && !cells.some(c=>ground.map[c.row*GROUND_MAP_COLS+c.col]===GROUND_MAP_EMPTY)) return false;
     return [...cells,...facilityFootprint(def,row,col)].every(c=>{
       const i=c.row*GROUND_MAP_COLS+c.col;
       return c.row>=0 && c.row<GROUND_MAP_ROWS && c.col>=0 && c.col<GROUND_MAP_COLS
-        && !occupied.has(i) && (ground.map[i]===GROUND_MAP_EMPTY || ground.map[i]===255);
+        && !occupied.has(i) && (ground.map[i]===GROUND_MAP_EMPTY || (def.id==="road" ? ground.map[i]===79 : ground.map[i]===255));
     });
   }
 
@@ -2813,7 +2826,8 @@
       return { ok: false, error: `You cannot build any more ${errorName}` };
     }
     const fin = game.finances;
-    if ((fin.balance || 0) < def.cost) {
+    let cost=def.cost;
+    if ((!placement || def.id!=="road") && (fin.balance || 0) < def.cost) {
       return { ok: false, error: def.id === "road" ? "You cannot afford to lay a road" : "You cannot afford this building" };
     }
     let placed = null;
@@ -2827,7 +2841,7 @@
           row < 0 || col < 0 || row + shape.h > GROUND_MAP_ROWS || col + shape.w > GROUND_MAP_COLS) {
         return { ok: false, error: "You cannot build that close to the edge of the ground" };
       }
-      const cells = [];
+      let cells = [];
       for (let y = 0; y < shape.h; y++) {
         for (let x = 0; x < shape.w; x++) {
           const code = shape.grid[y * shape.w + x];
@@ -2838,6 +2852,12 @@
         }
       }
       if (!facilitySpaceFree(ground,def,row,col,cells)) return {ok:false,error:"That space is already occupied"};
+      if (def.id==="road") {
+        // An extension owns only its new tiles, including after a save and reload.
+        cells=cells.filter(c=>ground.map[c.row*GROUND_MAP_COLS+c.col]===GROUND_MAP_EMPTY);
+        cost=cells.length*def.perTile;
+        if ((fin.balance||0)<cost) return {ok:false,error:"You cannot afford to lay a road"};
+      }
       placed = {
         id: nextBuildingId(ground),
         weeks: facilityWeeks(def),
@@ -2849,8 +2869,8 @@
         cells
       };
     }
-    fin.balance = Math.round((fin.balance || 0) - def.cost);
-    recordTransaction(game, "groundImprovements", def.cost);
+    fin.balance = Math.round((fin.balance || 0) - cost);
+    recordTransaction(game, "groundImprovements", cost);
     ground.facilities[facilityId] = count + 1;
     if (placed) {
       placed.cells.forEach((cell) => {
@@ -4125,7 +4145,7 @@
       if (!st.listed || st.loan || p.club!==game.teamId || rng()>=0.12) continue;
       const bids=game.transferOffers.filter(o=>o.playerId===p.id);
       if (bids.length>=2) continue;
-      const value=evaluatePlayer(p,game).valuation;
+      const value=st.listPrice || evaluatePlayer(p,game).valuation;
       const pool=buyers.filter(id=>!bids.some(o=>o.buyerId===id) &&
         value<=truncDiv(buyerLimit(game,teamById(id)),100)*115);
       // A second bidder can arrive immediately or in a later round.
@@ -4149,12 +4169,14 @@
     return getSquad(game.teamId,0,game).filter(p=>!game.playerState[p.id]?.loan).length;
   }
 
-  function setTransferListed(game,id,listed) {
+  function setTransferListed(game,id,listed,price=null) {
     const p=playerById(id,game);
     if (!p || p.club!==game.teamId || game.playerState[id]?.loan || game.playerState[id]?.leftClub) return false;
     const st=ensurePlayerState(game,id);
     if (!listed || !st.listed) st.listingTicks=0;
     st.listed=listed;
+    if (listed && Number.isSafeInteger(price) && price>0) st.listPrice=price;
+    else delete st.listPrice;
     if (!listed) game.transferOffers=game.transferOffers.filter(o=>o.playerId!==p.id);
     return true;
   }
@@ -4198,6 +4220,27 @@
       game.transferOffers=game.transferOffers.filter(o=>o.id!==id);
       return {ok:true,message:"Negotiations ended"};
     }
+    return completeSale(game,p,buyer,fee,rng,tribunal);
+  }
+
+  function fastSell(game,id) {
+    const p=playerById(id,game), st=game.playerState[id];
+    if (!p || p.club!==game.teamId || st?.loan || st?.leftClub || permanentSquadSize(game)<=16)
+      return {ok:false,error:"The club cannot sell this player"};
+    const rng=createOriginalRng(hashSeed(id,game.seed ^ game.currentRound));
+    // Estimated from the DOS sale of a £3.3m keeper for £1.3m.
+    const target=Math.max(1,roundSignificant(evaluatePlayer(p,game).valuation*.4,2));
+    const buyers=game.divisions.flat().filter(club=>!managed(game,club) &&
+      cpuFunds(game,club)>0 && getSquad(club,0,game).length<30);
+    if (!buyers.length) return {ok:false,error:"No buyer available"};
+    const funded=buyers.filter(club=>cpuFunds(game,club)>=target);
+    const buyer=funded.length ? funded[rng.int(funded.length)] :
+      buyers.sort((a,b)=>cpuFunds(game,b)-cpuFunds(game,a))[0];
+    return completeSale(game,p,teamById(buyer),Math.min(target,cpuFunds(game,buyer)),rng,false);
+  }
+
+  function completeSale(game,p,buyer,fee,rng,tribunal) {
+    const st=ensurePlayerState(game,p.id);
     setTransferListed(game,p.id,false);
     const moved=transferToCpu(game,p,buyer.id,st.wage || evaluatePlayer(p,game).wageDemand,rng);
     cpuPayment(game,buyer.id,-fee);
@@ -5038,7 +5081,7 @@
     GROUND_MAP_ROWS,
     GROUND_MAP_EMPTY,
     STAND_FLAG,
-    facilityShape, facilityWeeks, facilitySpaceFree, facilityFootprint,
+    roadAnchor, facilityShape, facilityWeeks, facilitySpaceFree, facilityFootprint,
     stadiumTemplateIndex,
     createGround,
     ensureGround,
@@ -5080,7 +5123,7 @@
     rolloverSeason,
     boardConfidenceMetrics,
     getBoardConfidence,
-    tribunalFee, setTransferListed, replyToOffer, openingBid, revisedBid,
+    tribunalFee, fastSell, setTransferListed, replyToOffer, openingBid, revisedBid,
     pendingCupDates, boardDeals, signBoards, signPlayer, borrowPlayer, renewContract, wageBillFor,
     roundSignificant,
     PLAYER_EVAL,
