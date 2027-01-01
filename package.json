@@ -2,10 +2,10 @@
   "name": "usm2-remaster",
   "private": true,
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.engine.json",
     "build": "npm run typecheck && node scripts/build.mjs",
     "check": "npm run typecheck && node scripts/build.mjs --check",
-    "test": "npm run check && node .dev/re/tools/test_engine_parity.cjs && node .dev/re/tools/test_career_parity.cjs"
+    "test": "npm run check && node .dev/re/tools/test_engine_parity.cjs && node .dev/re/tools/test_career_parity.cjs && node .dev/re/tools/test_business.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

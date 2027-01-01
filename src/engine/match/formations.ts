@@ -1,3 +1,4 @@
+import type { Role } from "../../models/player";
 import { clamp } from "../../core/math";
 
 declare global {
@@ -76,10 +77,10 @@ function formationSlots(label: string) {
   return entry.slots.slice(0, 11).map(([x, y]) => ({ role: "F", fx: x / 400, fy: y / 212 }));
 }
 
-export function formationPositions(label: string) {
+export function formationPositions(label: string): {role: Role | "F"; x: number; y: number}[] {
   const slots = formationSlots(label);
   const f = formationDef(label);
-  const roles: string[] = [];
+  const roles: Role[] = [];
   roles.push("GK");
   for (let i = 0; i < f.def; i++) roles.push("DEF");
   for (let i = 0; i < f.mid; i++) roles.push("MID");

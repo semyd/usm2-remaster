@@ -1,6 +1,6 @@
 # USM2 HD Remaster
 
-**Build 264 · 1996/97 season · English interface**
+**Build 265 · 1996/97 season · English interface**
 
 A browser-based adaptation of *Ultimate Soccer Manager 2*. Take charge of an English club, pick your starting eleven and coach the team through each match. Between fixtures, negotiate transfers, hire staff, sign sponsors and expand your ground.
 
@@ -12,6 +12,8 @@ Choose **Original** for the classic presentation or **HD Remaster** for new scen
 > **This is a source release.** You need the separately prepared `assets/` directory for build 245 to play. The repository includes screenshots, code, tests and research notes. It does not include the game data, media pack or DOS executable. An original DOS installation cannot be used directly.
 
 ## Feature status
+
+**[Build 265](.dev/re/analysis/build-265.md)** separates the engine into modules shared by Classic and HD. Transfers, contracts, player pricing and banking now use strict TypeScript. The release passed two 20-season simulations.
 
 **[Build 264](.dev/re/analysis/build-264.md)** moves competition calendars, manager reviews and player records into TypeScript. The new career test compares a full season and the start of the next one with Build 263.
 
@@ -69,7 +71,7 @@ The [development notes](.dev/re/analysis/menu_parity.md) explain the checks behi
 
 ## Screenshots
 
-The launcher comes from build 264 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
+The launcher comes from build 265 and the match views from build 248. The HD office and team views come from build 247. The classic gameplay examples come from build 244. Open any image for the full-size capture.
 
 | Assistant Manager | Formation suggestion |
 | :---: | :---: |
@@ -112,7 +114,7 @@ The launcher comes from build 264 and the match views from build 248. The HD off
 </details>
 
 <details>
-<summary>View the build 264 main menu</summary>
+<summary>View the build 265 main menu</summary>
 
 ![Main menu with Original, HD Remaster, Videos, Sounds, Music and Changelog](docs/screenshots/main-menu.jpg)
 
@@ -181,8 +183,11 @@ Open [http://127.0.0.1:8000/](http://127.0.0.1:8000/) and select **Original** or
 | [index.html](index.html) and [menu.js](menu.js) | Start screen, media library and changelog |
 | [app.js](app.js) | Screens, mouse controls, match display and browser storage |
 | [hd-match.js](hd-match.js) | HD pitch, players, ball and position map |
-| [src/engine.js](src/engine.js) | Engine entry point, careers, competitions, players, finances and stadium construction |
-| [Career](src/engine/career/) and [competitions](src/engine/competitions/) | Manager contracts and offers, player history, league fixtures and cup dates |
+| [src/engine.js](src/engine.js) | Browser API shared by both interfaces |
+| [Career](src/engine/career/) and [competitions](src/engine/competitions/) | Season progression, shared careers, manager reviews, league tables, fixtures and cups |
+| [Players](src/engine/players/) and [transfers](src/engine/transfers/) | Player values, training, squad selection, offers, loans, contracts and CPU transfers |
+| [Finance](src/engine/finance/) and [ground](src/engine/ground/) | Accounts, tickets, sponsors, retail, construction and map placement |
+| [Club](src/engine/club/) | Staff, board confidence, team talks and phone actions |
 | [src/engine/match/](src/engine/match/) | Live, Instant, tactics, formations, passing, ratings and shootouts |
 | [src/core/](src/core/) and [src/models/](src/models/) | Random numbers, arithmetic and player types |
 | [engine.js](engine.js) | Generated browser bundle shared by Original and HD |
@@ -201,11 +206,11 @@ npm run build
 npm test
 ```
 
-Commit the regenerated engine.js with your source changes. Without the private assets, use `npm run check` to verify the TypeScript modules and bundle. The [migration notes](.dev/re/analysis/build-264.md) describe the checks and remaining JavaScript modules.
+Commit the regenerated engine.js with your source changes. Without the private assets, use `npm run check` to verify the TypeScript modules, JavaScript integration and bundle. The [migration notes](.dev/re/analysis/build-265.md) describe the checks and remaining JavaScript modules.
 
 ## Running tests
 
-With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 27 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
+With the game assets installed, run `python3 -B .dev/re/tools/audit_features.py` to run the 28 rules suites. Add `--careers` for two 20-season simulations. The [audit notes](.dev/re/analysis/build-252.md#repeat-the-checks) describe the optional private DOS checks.
 
 Use Node.js to check JavaScript syntax without the game assets.
 

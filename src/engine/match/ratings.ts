@@ -7,7 +7,7 @@ interface Rating { rating: number }
 // weighting patterns recovered from FUN_00021088. The original also reads
 // savegame-only form bytes (0x3e/0x62/0x80); here condition/form come from
 // our persisted per-player state.
-export function roleRatingFor(player: Player, role: Role, state: PlayerState | null) {
+export function roleRatingFor(player: Player, role: Role | "F", state: PlayerState | null) {
   const cond = clamp(Number(state && state.condition != null ? state.condition : 100), 10, 100);
   const form = clamp(Number(state && state.form != null ? state.form : 50), 0, 100);
   // Full-release FUN_0002d400 role-score formulas (same evaluator used
