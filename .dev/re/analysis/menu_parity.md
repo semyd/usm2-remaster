@@ -8,6 +8,7 @@ These notes record the behaviour tested in each build. Later entries supersede e
 
 | Build | Area | Main check |
 | --- | --- | --- |
+| [264](build-264.md) | Careers and competitions | League schedules, cup dates, manager reviews and player history |
 | [263](build-263.md) | Live and Instant | Typed match events, statistics and replay comparison |
 | [262](build-262.md) | Match engine modules | Strict TypeScript checks, reproducible bundle and 736 replay comparisons |
 | [261](build-261.md) | Match simulation | Identical outcomes across commentary packs in Live and Instant |

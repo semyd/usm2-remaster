@@ -5,7 +5,7 @@
     "typecheck": "tsc -p tsconfig.json",
     "build": "npm run typecheck && node scripts/build.mjs",
     "check": "npm run typecheck && node scripts/build.mjs --check",
-    "test": "npm run check && node .dev/re/tools/test_engine_parity.cjs"
+    "test": "npm run check && node .dev/re/tools/test_engine_parity.cjs && node .dev/re/tools/test_career_parity.cjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12",

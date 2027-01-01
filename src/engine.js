@@ -5,6 +5,9 @@
  * simulation, results, league table and finances are our own implementation.
  * Club/player data comes from window.USM2_DATA (local TEAMN/PLAYERN copy).
  */
+import { buildFixtures, seasonDate, shuffleTeams, cupSeed, pendingCupDates, scheduleCup } from "./engine/competitions/calendar";
+import { createManagerReviews } from "./engine/career/manager";
+import { archivePlayer, playerHistory, recordRatings } from "./engine/career/history";
 import { clamp, truncDiv } from "./core/math";
 import { mulberry32, createOriginalRng, hashSeed } from "./core/random";
 import { avgAttrs, playerAttr } from "./models/player";
@@ -739,43 +742,8 @@ import { createLiveSimulator } from "./engine/match/live";
     return d<0 ? teamById(id)?.division : d;
   }
 
-  function seasonDate(season,index,count) {
-    const first = new Date(Date.UTC(1995+season,7,15));
-    const saturday = first.getTime() + (6-first.getUTCDay())*DAY;
-    const weeks = count===46 ? LEAGUE_MIDWEEKS : count===42 ? [19] : [];
-    const days=[];
-    for(let i=0;i<41;i++) {
-      if(count!==38 || ![10,20,30].includes(i)) days.push(i*7);
-      if(weeks.includes(i)) days.push(i*7+4);
-    }
-    return new Date(saturday + days[index]*DAY).toISOString();
-  }
-
-  // Each cup calendar index refers to a free Wednesday.
-  const LEAGUE_MIDWEEKS = [3,11,19,27,35];
-  const CUP_WEEKS = Array.from({length:40},(_,i)=>i).filter(i=>!LEAGUE_MIDWEEKS.includes(i));
-  const CUP_SLOTS = {
-    fa:[8,9,12,13,16,17,19,20,23,24,27,28,31,34],
-    lc:[0,1,3,4,7,10,14,18,21,25],
-    ec:[2,5,6,11,15,22,26,29,30,32,33],
-    cw:[2,5,6,11,15,22,26,29,32],
-    ue:[2,5,6,11,15,22,26,29,33]
-  };
-  function shuffleCup(ids,rng) {
-    const pool=ids.slice();
-    for(let i=pool.length-1;i>0;i--) {
-      const j=Math.floor(rng()*(i+1));
-      [pool[i],pool[j]]=[pool[j],pool[i]];
-    }
-    return pool;
-  }
-
-  function cupSeed(game,cup) {
-    return hashSeed(cup.key.charCodeAt(0)*256+cup.key.charCodeAt(1),game.seed ^ Math.imul(cup.slot+1,7919));
-  }
-
   function drawCup(game,cup,entrants) {
-    const pool=shuffleCup(entrants,createOriginalRng(cupSeed(game,cup)));
+    const pool=shuffleTeams(entrants,createOriginalRng(cupSeed(game,cup)));
     // FA Cup 70 -> 40 -> 20, League Cup 72 -> 44. Higher divisions enter later.
     const byes = cup.slot===0 ? ({fa:10,lc:16}[cup.key]||0) : 0;
     cup.through=pool.splice(0,byes);
@@ -787,31 +755,6 @@ import { createLiveSimulator } from "./engine/match/live";
     const round=pool.length===2?"Final":pool.length===4?"Semi-Final":pool.length===8?"Quarter-Final":
       fa?"Round "+(cup.slot/2+1):lc?"Round "+([0,2,4,5].indexOf(cup.slot)+1):"Last "+pool.length;
     scheduleCup(game,cup,pairs,mode,round);
-  }
-
-  function pendingCupDates(game,id) {
-    const rows=[];
-    for (const cup of game.cups||[]) {
-      if (!cup.next) continue;
-      const add=(slot,label)=>{
-        const week=CUP_WEEKS[CUP_SLOTS[cup.key][slot]];
-        if (week==null) return;
-        const date=new Date(Date.parse(game.fixtures[0].date)+(week*7+4)*DAY).toISOString();
-        rows.push({pending:true,date,competition:cup.name+label,opposition:"",score:"",round:""});
-      };
-      const premier=game.divisions[0].includes(id);
-      if (cup.key==="fa" && cup.slot<4 && (premier || game.divisions[1].includes(id))) add(4,"");
-      if (cup.key==="lc" && cup.slot<2 && premier) {add(2,"");add(3," 2nd Leg");}
-      if (cup.next.mode==="first" && cup.next.pairs.some(p=>p.home===id||p.away===id)) add(cup.slot+1," 2nd Leg");
-    }
-    return rows;
-  }
-
-  function scheduleCup(game,cup,pairs,mode,round) {
-    const week=CUP_WEEKS[CUP_SLOTS[cup.key][cup.slot]];
-    const date=new Date(Date.parse(game.fixtures[0].date)+(week*7+4)*DAY).toISOString();
-    const suffix=({first:" 1st Leg",second:" 2nd Leg",replay:" Replay"})[mode]||"";
-    cup.next={date,mode,round,competition:cup.name+" "+round+suffix,pairs};
   }
 
   function groupDraw(game,cup) {
@@ -838,7 +781,7 @@ import { createLiveSimulator } from "./engine/match/live";
     const holder=[fa?.winner,fa?.runnerUp,...ranked].find(id=>id!=null && id!==champion);
     const leagueWinner=previous?.cups?.find(c=>c.key==="lc")?.winner;
     const qualifiers=[...new Set([leagueWinner,...ranked])].filter(id=>id!=null && id!==holder && id!==champion).slice(0,3);
-    const foreign=shuffleCup(DATA.teams.filter(t=>t.division===255).map(t=>t.id),createOriginalRng(hashSeed(517,game.seed)));
+    const foreign=shuffleTeams(DATA.teams.filter(t=>t.division===255).map(t=>t.id),createOriginalRng(hashSeed(517,game.seed)));
     for(const [key,name,ids] of [
       ["fa","FA Cup",[...two,...three,...conference]],
       ["lc","League Cup",[...one,...two,...three]],
@@ -849,7 +792,7 @@ import { createLiveSimulator } from "./engine/match/live";
       const cup={key,name,slot:0,rounds:[],through:[],winner:null};
       game.cups.push(cup);
       if(key==="ec") {
-        const pool=shuffleCup(ids,createOriginalRng(cupSeed(game,cup)));
+        const pool=shuffleTeams(ids,createOriginalRng(cupSeed(game,cup)));
         cup.groups=[0,4,8,12].map(i=>pool.slice(i,i+4));
         cup.table=Object.fromEntries(ids.map(id=>[id,blankRow()]));
         groupDraw(game,cup);
@@ -1284,40 +1227,6 @@ import { createLiveSimulator } from "./engine/match/live";
       winner.trophies.push({season:game.season,title:"League Champions",key:"league"});
     }
     return game.seasonSummary;
-  }
-
-  function buildFixtures(leagueIds, rng, season) {
-    const list = leagueIds.slice();
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-    }
-    const n = list.length;
-    const firstHalf = [];
-    let rotate = list.slice();
-    for (let r = 0; r < n - 1; r++) {
-      const pairs = [];
-      for (let i = 0; i < n / 2; i++) {
-        const a = rotate[i];
-        const b = rotate[n - 1 - i];
-        pairs.push((i===0 ? r : i) % 2 === 0 ? { home: a, away: b } : { home: b, away: a });
-      }
-      firstHalf.push(pairs);
-      rotate = [rotate[0], rotate[n - 1], ...rotate.slice(1, n - 1)];
-    }
-    const rounds = firstHalf.map((pairs, i) => ({ round: i + 1, pairs }));
-    firstHalf.forEach((pairs, i) => {
-      rounds.push({
-        round: firstHalf.length + i + 1,
-        pairs: pairs.map((p) => ({ home: p.away, away: p.home }))
-      });
-    });
-    return rounds.map((rd, idx) => ({
-      round: rd.round,
-      date: seasonDate(season,idx,rounds.length),
-      pairs: rd.pairs,
-      results: null
-    }));
   }
 
   // Building codes represent vertical strips. Align their baselines
@@ -2432,54 +2341,7 @@ import { createLiveSimulator } from "./engine/match/live";
   }
 
   // Only Arsenal's opening terms are confirmed. Scale other terms by club rating.
-  function managerTerms(teamId) {
-    const rating = clamp(Number(teamById(teamId).ratingA) || 1, 1, 20);
-    return {teamId, years: rating >= 18 ? 5 : rating >= 12 ? 4 : 3,
-      salary: 5000 + rating * 3500};
-  }
-
-  function ensureManager(game) {
-    if (!game.manager) {
-      const terms = managerTerms(game.teamId);
-      // A legacy career past its displayed term gets one final season to review.
-      game.manager = {joined: 1, joinedDate: "1996-08-03", years: Math.max(1, terms.years - game.season + 1),
-        salary: game.managerSalary ?? terms.salary, history: [], status: "active"};
-    }
-    game.managerSalary = game.manager.salary;
-    return game.manager;
-  }
-
-  function managerReview(game) {
-    const manager = ensureManager(game);
-    const end = game.currentRound === game.fixtures.length;
-    const reason = manager.status !== "active" ? manager.status :
-      !end ? "active" : manager.years === 1 ? "expiry" : "approach";
-    const offers = [];
-    if (reason === "active" || reason === "retired") return {reason, offers};
-    const c = game.confidence;
-    const mean = Math.trunc((c.chairmanOpinion+c.staffMorale+c.fanMorale+c.financialStability)/4);
-    const rating = teamById(game.teamId).ratingA || 1;
-    // DOS 0x813b0 uses a club field and four manager bytes. Their browser
-    // substitutes, the renewal cut-off and candidate weights are estimates.
-    const score = Math.min(127, 70 + 3*rating) - 50 + mean;
-    const rng = mulberry32(hashSeed(game.teamId, game.seed ^ 0x813b0 ^ game.currentRound));
-    if (reason === "approach" && (score < 150 || Math.floor(rng()*50) < 20))
-      return {reason, offers};
-    if (reason === "expiry" && c.jobSecurity >= 40)
-      offers.push({...managerTerms(game.teamId), renewal:true});
-    const reputation = Math.floor((mean + c.jobSecurity)/2);
-    if (reputation >= 35) {
-      // Mid-season offers stay in the same division so no scheduled match is skipped.
-      const pool = (end ? game.divisions.flat() : game.leagueIds)
-        .filter(id=>!managed(game,id) && !Object.values(game.local?.decisions||{}).some(o=>o?.teamId===id) && teamById(id).ratingA <= rating + Math.floor((reputation-60)/8)
-          && getSquad(id,0,game).length >= 16)
-        .map(id=>({id,rank:rng()+teamById(id).ratingA/12}))
-        .sort((a,b)=>b.rank-a.rank);
-      for (const {id} of pool.slice(0,reason==="approach" ? 1 : 3))
-        offers.push(managerTerms(id));
-    }
-    return {reason, offers};
-  }
+  const { ensureManager, managerReview } = createManagerReviews({teamById, managed, getSquad});
 
   function resignManager(game) {
     const manager = ensureManager(game);
@@ -3852,45 +3714,8 @@ import { createLiveSimulator } from "./engine/match/live";
 
   // Match records are separate from training, discipline and contract counters.
   // Compact rows keep browser saves small across all five divisions.
-  function seasonRecord(st) {
-    if (st.record) return st.record;
-    const apps=st.apps||0;
-    return [apps,st.subs||0,st.goals||0,st.assists||0,st.mom||0,
-      (st.form||0)*apps,st.yellow||0,st.red||0];
-  }
-
-  function addRecord(a,b) {
-    return a.map((n,i)=>n+(b?.[i]||0));
-  }
-
-  function recordMatch(game,match) {
-    if (!match.ratings) return;
-    const rows=[...match.ratings.home,...match.ratings.away];
-    if (!rows.length) return;
-    const best=rows.reduce((a,b)=>a.rating>=b.rating?a:b);
-    for (const row of rows) {
-      const st=ensurePlayerState(game,row.id);
-      st.record=addRecord(seasonRecord(st),[1,Number(!!row.substitute),row.goals,row.assists,
-        Number(row===best),row.rating,row.yellow,row.red]);
-    }
-  }
-
-  function archivePlayer(st,season) {
-    const current=seasonRecord(st);
-    if (!current[0] || st.leftClub) return;
-    st.previousTotals=addRecord(current,st.previousTotals);
-    st.recent=[[season,...current],...(st.recent||[]).slice(0,2)];
-    st.record=current.map(()=>0);
-  }
-
-  function playerHistory(game,id) {
-    const st=game.playerState[id]||{};
-    const current=seasonRecord(st);
-    function summary([apps,subs,goals,assists,mom,ratings,yellow,red]) {
-      return {apps,subs,goals,assists,mom,performance:apps?Math.round(ratings/apps):null,yellow,red};
-    }
-    return {current:summary(current),career:summary(addRecord(current,st.previousTotals)),
-      recent:(st.recent||[]).map(([season,...row])=>({season,...summary(row)}))};
+  function recordMatch(game, match) {
+    recordRatings(match.ratings, id => ensurePlayerState(game, id));
   }
 
   function applyPlayerResults(game,results,cupMatch=false,division=divisionOf(game,game.teamId)) {
